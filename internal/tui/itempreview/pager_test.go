@@ -41,7 +41,7 @@ var pagerLabels = []core.Label{{Name: "bug", Color: "d73a4a"}, {Name: "help want
 
 func (r *pagerReader) Issue(_ context.Context, t core.Target) (core.IssuePreview, error) {
 	return core.IssuePreview{
-		Reference: issue(self, t.Number, "An issue", core.StateOpen), Body: r.body,
+		Reference: issue(self, t.Number, "An issue"), Body: r.body,
 		Author: "ann", Labels: pagerLabels, Assignees: []string{"bob", "carol"},
 		UpdatedAt: pagerNow.Add(-2 * time.Hour), Comments: r.tail, CommentsTotal: len(r.tail),
 	}, nil
@@ -49,7 +49,7 @@ func (r *pagerReader) Issue(_ context.Context, t core.Target) (core.IssuePreview
 
 func (r *pagerReader) Pull(_ context.Context, t core.Target) (core.PullPreview, error) {
 	return core.PullPreview{
-		Reference: pull(t.Number, "A pull request", core.StateOpen, false), Body: r.body,
+		Reference: pull(t.Number, "A pull request"), Body: r.body,
 		Author: "ann", Labels: pagerLabels, Assignees: []string{"bob"},
 		UpdatedAt: pagerNow.Add(-2 * time.Hour), Comments: r.tail, CommentsTotal: len(r.tail),
 	}, nil
@@ -88,7 +88,7 @@ func (pagerCommits) Commits(context.Context, core.Target, string) (core.PullComm
 type pagerRefs struct{}
 
 func (pagerRefs) ReferencingPulls(context.Context, core.Target, time.Time) ([]core.Reference, error) {
-	return []core.Reference{pull(30, "Fix the crash", core.StateOpen, false)}, nil
+	return []core.Reference{pull(30, "Fix the crash")}, nil
 }
 
 func (r *pagerReader) Comments(ctx context.Context, _ core.Target, cursor string) (core.Page[core.Comment], error) {
