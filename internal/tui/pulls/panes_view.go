@@ -116,10 +116,12 @@ func (m *panesModal) panes(l panes.Layout) string {
 	}
 	out := m.frames.Draw(l, func(b panes.Box) panes.Content {
 		if b.Role == panes.Preview {
-			return m.slots.Content(m, b)
+			c := m.slots.Content(m, b)
+			c.Focus = m.ctl.Nav.BoxFocus(l, b)
+			return c
 		}
 		c := m.slots.Slot(b.Pane).Content(m, b)
-		c.Focus = b.Pane == l.Focus
+		c.Focus = m.ctl.Nav.BoxFocus(l, b)
 		if len(c.TopLeft) == 0 {
 			title := "[" + strconv.Itoa(int(b.Pane)) + "] " + paneName(b.Pane)
 			if l.Zoomed {

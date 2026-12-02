@@ -78,10 +78,10 @@ func (m *detailModal) drawPanes(l panes.Layout) string {
 	return m.frames.Draw(l, func(b panes.Box) panes.Content {
 		if b.Role == panes.Preview {
 			c := m.slots.Content(m, b)
-			c.Focus = m.ctl.Nav.InPreview(l)
+			c.Focus = m.ctl.Nav.BoxFocus(l, b)
 			return c
 		}
-		c := panes.Content{Focus: b.Pane == l.Focus && !m.ctl.Nav.InPreview(l)}
+		c := panes.Content{Focus: m.ctl.Nav.BoxFocus(l, b)}
 		title := "[" + strconv.Itoa(int(b.Pane)) + "] " + paneName(b.Pane)
 		if l.Zoomed {
 			// The digits are in the strip on the bottom border.
