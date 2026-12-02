@@ -59,6 +59,10 @@ type Store struct {
 	// read again after Retry.
 	flying  map[gkey]bool
 	failed  map[gkey]bool
+	// older holds the reads that brought a head older than the one seeded and
+	// were dropped; asking again would bring the same, so they wait for a
+	// retry, a restart or a newer seed.
+	older   map[gkey]bool
 	version int
 }
 
@@ -67,7 +71,7 @@ func New(opts ...Option) *Store {
 	s := &Store{
 		id: storeIDs.Add(1), parent: context.Background(), auto: true, capacity: defaultCapacity,
 		items: map[key]*entry{}, wants: map[key]core.Fields{},
-		flying: map[gkey]bool{}, failed: map[gkey]bool{},
+		flying: map[gkey]bool{}, failed: map[gkey]bool{}, older: map[gkey]bool{},
 	}
 	for _, o := range opts {
 		o(s)
@@ -138,6 +142,9 @@ func (s *Store) Seed(p core.ItemPreview) {
 	if p.Head.Loaded && e.p.Head.Loaded && p.Head.Value.UpdatedAt.After(e.p.Head.Value.UpdatedAt) {
 		e.p = core.ItemPreview{Target: e.p.Target}
 		before = 0
+		for g := range numGroups {
+			delete(s.older, gkey{keyOf(p.Target), g})
+		}
 	}
 	e.p.Merge(p)
 	if e.p.Has() != before || e.p.Head != head {
@@ -211,7 +218,7 @@ func (s *Store) start(e *entry, needs core.Fields) tea.Cmd {
 	for g := range numGroups {
 		gk := gkey{k, g}
 		if !g.forKind(e.p.Target.Kind) || g.fills()&needs&^e.p.Has() == 0 ||
-			s.flying[gk] || s.failed[gk] || !s.ready(g, e) {
+			s.flying[gk] || s.failed[gk] || s.older[gk] || !s.ready(g, e) {
 			continue
 		}
 		s.flying[gk] = true
@@ -249,6 +256,7 @@ func (s *Store) Restart(ctx context.Context) {
 	s.ctx, s.cancel = context.WithCancel(ctx)
 	s.gen++
 	clear(s.flying)
+	clear(s.older)
 }
 
 // Handles reports whether msg is a read of this store.
@@ -283,6 +291,9 @@ func (s *Store) Update(msg tea.Msg) tea.Cmd {
 	}
 	// A read that began before a newer head was seeded brings older parts.
 	if m.patch.Head.Loaded && e.p.Head.Loaded && m.patch.Head.Value.UpdatedAt.Before(e.p.Head.Value.UpdatedAt) {
+		if current {
+			s.older[gk] = true
+		}
 		return nil
 	}
 	s.merge(e, m.patch)
@@ -292,5 +303,6 @@ func (s *Store) Update(msg tea.Msg) tea.Cmd {
 // Retry forgets the reads that failed, so that they are made again.
 func (s *Store) Retry() {
 	clear(s.failed)
+	clear(s.older)
 	s.version++
 }

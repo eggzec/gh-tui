@@ -215,6 +215,23 @@ func TestLateSuccessMerges(t *testing.T) {
 	}
 }
 
+func TestOlderReadIsNotRepeated(t *testing.T) {
+	f := &fakeReader{}
+	s := New(WithReader(f))
+	s.Seed(core.ItemPreview{Target: issueT(1), Head: core.Known(core.ItemHead{Title: "x", UpdatedAt: time.Now()})})
+	run(s, s.Ensure(issueT(1), issueFields))
+	if s.Get(issueT(1)).Body.Loaded {
+		t.Fatal("a read older than the seeded head was merged")
+	}
+	if s.Ensure(issueT(1), issueFields) != nil {
+		t.Error("the dropped read was started again")
+	}
+	s.Retry()
+	if s.Ensure(issueT(1), issueFields) == nil {
+		t.Error("Retry did not allow another read")
+	}
+}
+
 func TestRetry(t *testing.T) {
 	s := New(WithReader(&fakeReader{err: errors.New("boom")}))
 	run(s, s.Ensure(issueT(1), issueFields))
