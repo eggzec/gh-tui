@@ -188,7 +188,8 @@ func (s *Section) pressTyping(msg tea.KeyPressMsg) tea.Cmd {
 
 // paste inserts pasted text into the query while it types, as one line, and
 // reports whether it handled the paste. The prompt of the preview takes its
-// own, which is left to the preview; anywhere else a paste is dropped, so
+// own, and so does the find or quick filter prompt of the results, which
+// are left to the preview and the feed; anywhere else a paste is dropped, so
 // it neither moves the results nor starts a search.
 func (s *Section) paste(msg tea.PasteMsg) (tea.Cmd, bool) {
 	switch {
@@ -205,6 +206,8 @@ func (s *Section) paste(msg tea.PasteMsg) (tea.Cmd, bool) {
 		return cmd, true
 	case s.preview && s.pv.Capturing():
 		return nil, false
+	case !s.preview && s.feedCapturing():
+		return nil, false
 	}
 	return nil, true
 }
@@ -219,7 +222,7 @@ func fromInput(msg tea.Msg) bool {
 // oneLine turns pasted text into a single line: a newline becomes a space
 // (none at the ends) and other control characters go.
 func oneLine(text string) string {
-	text = strings.Trim(text, "\r\n")
+	text = strings.Trim(text, " \t\r\n")
 	return strings.Map(func(r rune) rune {
 		switch {
 		case r == '\n' || r == '\r' || r == '\t':
