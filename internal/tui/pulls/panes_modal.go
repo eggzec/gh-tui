@@ -324,8 +324,7 @@ func (m *panesModal) Update(msg tea.Msg) (cmd tea.Cmd) {
 		cmd = tea.Batch(cmd, syncCmd, arm, m.readRange(), m.readFindings(), m.loadLog(), m.loadNotes(), m.syncFilesDiff(), m.linksAsk(), m.convAsk())
 	}()
 	if m.dev != nil && m.dev.previews.Handles(msg) {
-		m.dev.previews.Update(msg)
-		return nil
+		return m.dev.previews.Update(msg)
 	}
 	switch msg := msg.(type) {
 	case panesDetailMsg:

@@ -188,7 +188,7 @@ func (m *detailModal) follow() tea.Cmd {
 	if _, ok := l.Box(f, panes.Preview); !ok {
 		return nil
 	}
-	return p.previews.Load(id, it)
+	return p.previews.Show(it)
 }
 
 // resetPreviews scrolls the previews back to their tops.

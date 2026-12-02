@@ -168,3 +168,4 @@ pkg/markdown/code.go:renderLexLimit keep: a bound on highlighting
 pkg/syntax/lex.go:Limit  keep: a bound on highlighting
 pkg/syntax/lex.go:Wait  keep: a bound on highlighting
 internal/service/releases/list.go:maxPageSize  keep: an API limit
+internal/tui/itempreview/options.go:defaultCapacity  keep: a bound on the previews held in memory, not a user choice
