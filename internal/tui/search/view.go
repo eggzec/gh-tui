@@ -54,7 +54,7 @@ func (s *Section) layout() {
 	if s.split() {
 		w -= s.listOuter()
 	}
-	s.pv.SetSize(max(w, 0), h)
+	s.pvSetSize(max(w, 0), h)
 }
 
 // sizeHits sizes the feed of l, a line shorter than the room of the results,

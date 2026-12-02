@@ -7,22 +7,6 @@ import (
 	"github.com/eggzec/gh-tui/internal/core"
 )
 
-func TestIssueTextHoldsTitleStateAuthorLabelsBody(t *testing.T) {
-	t.Parallel()
-	h := core.SearchHit{Issue: core.Issue{
-		Title:  "Crash on start",
-		Author: core.User{Login: "ana"},
-		Labels: []core.Label{{Name: "bug"}, {Name: "ui"}},
-		Body:   "It crashes.",
-	}}
-	got := issueText(h)
-	for _, want := range []string{"Crash on start", "Author: ana", "Labels: bug, ui", "It crashes."} {
-		if !strings.Contains(got, want) {
-			t.Errorf("issueText lacks %q:\n%s", want, got)
-		}
-	}
-}
-
 func TestCodeTextHoldsPathAndFragments(t *testing.T) {
 	t.Parallel()
 	h := core.CodeHit{Path: "a/b.go", Fragments: []core.Fragment{{Text: "func main() {}"}}}

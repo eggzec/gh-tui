@@ -72,6 +72,12 @@ func (s *Section) update(msg tea.Msg) tea.Cmd {
 			return s.spin.Update(msg, stale)
 		}
 	}
+	switch {
+	case s.items.Handles(msg):
+		return tea.Batch(s.items.Update(msg), s.item.Sync())
+	case s.item.Handles(msg):
+		return s.item.Update(msg)
+	}
 	if s.typing && fromInput(msg) {
 		// The input's own ctrl+v answers with a message of its own.
 		var cmd tea.Cmd
@@ -111,10 +117,8 @@ func (s *Section) press(msg tea.KeyPressMsg) tea.Cmd {
 		return cmd
 	}
 	k := &s.keys
-	if s.preview && s.pv.Capturing() {
-		var cmd tea.Cmd
-		s.pv, cmd = s.pv.Update(msg)
-		return cmd
+	if s.preview && s.pvCapturing() {
+		return s.pvPress(msg)
 	}
 	if s.canDivide() {
 		switch {
@@ -204,7 +208,7 @@ func (s *Section) paste(msg tea.PasteMsg) (tea.Cmd, bool) {
 		s.input, cmd = s.input.Update(tea.PasteMsg{Content: text})
 		s.refreshComplete()
 		return cmd, true
-	case s.preview && s.pv.Capturing():
+	case s.preview && s.pvCapturing():
 		return nil, false
 	case !s.preview && s.feedCapturing():
 		return nil, false
@@ -320,12 +324,7 @@ func (s *Section) scrollOther(down bool) tea.Cmd {
 		if !s.split() {
 			return nil
 		}
-		// The pager reads keys only while it has the focus.
-		s.pv.Focus()
-		var cmd tea.Cmd
-		s.pv, cmd = s.pv.Update(keymap.ActionPress("search_preview." + action))
-		s.pv.Blur()
-		return cmd
+		return s.pvScroll(down)
 	}
 	// The lists read keys only while they have the focus.
 	if l, ok := s.visibleHits(); ok {
@@ -344,6 +343,10 @@ func (s *Section) refresh() tea.Cmd {
 		return nil
 	}
 	s.svc.Invalidate()
+	s.items.Retry()
+	s.item.Retry()
+	// Show the item again, so that it is read again.
+	s.pvKey = ""
 	s.ahead.Resume()
 	clear(s.hits)
 	kind := s.kind
@@ -429,11 +432,7 @@ func (s *Section) focusPane(a area, preview bool) {
 	s.typing = false
 	s.input.Blur()
 	results := s.focused && a == resultsArea && !preview
-	if s.focused && a == resultsArea && preview {
-		s.pv.Focus()
-	} else {
-		s.pv.Blur()
-	}
+	s.pvFocus(s.focused && a == resultsArea && preview)
 	for kind, l := range s.hits {
 		if results && kind == s.kind {
 			l.feed.Focus()

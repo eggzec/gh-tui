@@ -23,6 +23,7 @@ func (s *Section) adopt() tea.Cmd {
 	s.textCtx, s.cancelText = context.WithCancel(s.ctx)
 	s.ahead.Reset(s.textCtx)
 	s.forgetExtras()
+	s.restartItems(s.textCtx)
 	s.text = text
 	s.refreshCounts()
 	if text == "" {
