@@ -144,6 +144,15 @@ func TestItemFromHit(t *testing.T) {
 		}
 	})
 
+	t.Run("no body", func(t *testing.T) {
+		issue := issue
+		issue.Body = ""
+		p := ItemFromHit(SearchHit{Kind: SearchIssues, Issue: issue})
+		if p.Body.Loaded || p.Assignees.Loaded {
+			t.Errorf("body and assignees loaded from a hit with no body: %+v", p)
+		}
+	})
+
 	t.Run("other kind", func(t *testing.T) {
 		if p := ItemFromHit(SearchHit{Kind: SearchRepos}); p.Has() != 0 || p.Target.Number != 0 {
 			t.Errorf("preview = %+v", p)

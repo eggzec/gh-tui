@@ -216,7 +216,7 @@ func ItemFromHit(h SearchHit) ItemPreview {
 	for _, a := range i.Assignees {
 		assignees = append(assignees, a.Login)
 	}
-	return ItemPreview{
+	p := ItemPreview{
 		Target: Target{Repo: i.Repo, Number: i.Number, Kind: kind},
 		Head: Known(ItemHead{
 			Title:     i.Title,
@@ -230,6 +230,13 @@ func ItemFromHit(h SearchHit) ItemPreview {
 		}),
 		Labels:    Known(i.Labels),
 		Assignees: Known(assignees),
-		Body:      Known(i.Body),
 	}
+	// A hit served from the cache can lack the body, and an empty one cannot
+	// be told from a missing one, so it is read once rather than taken as final.
+	if i.Body != "" {
+		p.Body = Known(i.Body)
+	} else {
+		p.Assignees = Field[[]string]{}
+	}
+	return p
 }
