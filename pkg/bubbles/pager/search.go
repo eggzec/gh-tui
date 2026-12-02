@@ -338,6 +338,10 @@ func (m *Model) jump(i int) {
 	if !m.revealRow(s.curLine) {
 		// The counter stays where it was.
 		s.cur, s.curLine, s.curNth = prev.cur, prev.curLine, prev.curNth
+		if s.auto {
+			m.info(noteNoMatch)
+			return
+		}
 		m.flash = noteNotFound
 		return
 	}

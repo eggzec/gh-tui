@@ -197,6 +197,19 @@ func TestSetSearchMissIsQuiet(t *testing.T) {
 	}
 }
 
+func TestSetSearchStaysAutomaticOverAResize(t *testing.T) {
+	m := open(t, "lines.txt", numbered(100), WithSize(40, 11))
+	m.SetSearch("line x ")
+	m.SetSize(60, 11)
+	if !m.search.auto || m.Matches() == 0 {
+		t.Fatalf("auto %v with %d matches after a resize", m.search.auto, m.Matches())
+	}
+	m.SetSize(30, 11)
+	if !m.search.auto {
+		t.Fatal("search lost its automatic mark")
+	}
+}
+
 func TestSearchSteps(t *testing.T) {
 	m := open(t, "lines.txt", numbered(100), WithSize(40, 11))
 	m, _ = keys(t, m, "/")

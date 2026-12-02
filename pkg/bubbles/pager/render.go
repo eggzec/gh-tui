@@ -144,7 +144,7 @@ func (m *Model) fitRendered(force bool) {
 		m.anchor = anchor{line: m.topLine(), off: at, set: true, clamped: !end && m.topLine() != before}
 	}
 	if s.re != nil {
-		m.search = search{query: s.query, re: s.re, invert: s.invert, from: m.topLine(), cur: -1, stay: true}
+		m.search = search{query: s.query, re: s.re, invert: s.invert, auto: s.auto, from: m.topLine(), cur: -1, stay: true}
 		m.search.top, m.search.row = m.top, m.row
 		lines, ends, _ := find(context.Background(), s.re, s.invert, m.rows, m.searchVis())
 		m.found(lines, ends)
