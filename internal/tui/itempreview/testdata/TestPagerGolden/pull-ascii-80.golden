@@ -1,0 +1,24 @@
+ 1 O #5 A pull request                                                          
+ 2 by ann                                                                       
+ 3 labels:  bug   help wanted                                                   
+ 4 assigned to bob                                                              
+ 5 updated 2h ago                                                               
+ 6                                                                              
+ 7 A description with  code .                                                   
+ 8                                                                              
+ 9 * one                                                                        
+10 * two                                                                        
+11                                                                              
+12 2 commits                                                                    
+13 aaaaaaa Add the thing                                                        
+14 bbbbbbb Fix the thing                                                        
+15                                                                              
+16 -----------------------------------------------------------------------------
+17 2 comments                                                                   
+18                                                                              
+19 alice  -  3h ago                                                             
+20 first remark                                                                 
+21                                                                              
+22 bob  -  2h ago                                                               
+23 second remark                                                                
+                                                                 line 1/23  100%
