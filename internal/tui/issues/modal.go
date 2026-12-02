@@ -204,7 +204,7 @@ func (s *Section) openDetail(repo core.RepoRef, number int, it *core.Issue, show
 	m.ctl.Nav.SetFocus(paneConversation)
 	m.side, m.refSvc = newSide(s.rawKeys), s.refs
 	if s.previews != nil {
-		m.side.previews = itempreview.NewStore(itempreview.ServiceReader(s.previews), itempreview.WithContext(ctx))
+		m.side.previews = itempreview.NewDrawer(itempreview.New(itempreview.WithReader(itempreview.ServiceReader(s.previews)), itempreview.WithContext(ctx)))
 	}
 	m.slots = slots.New(paneSlots[:], func(title string, b panes.Box) []string {
 		return titleForms(title, b, m.icons.Ellipsis)
@@ -438,8 +438,7 @@ func (m *detailModal) View() string {
 // arrives late.
 func (m *detailModal) Update(msg tea.Msg) tea.Cmd {
 	if m.side != nil && m.side.previews != nil && m.side.previews.Handles(msg) {
-		m.side.previews.Update(msg)
-		return nil
+		return m.side.previews.Update(msg)
 	}
 	cmd := tea.Batch(m.update(msg), m.follow())
 	if m.pagesRead.Load() != m.pages {

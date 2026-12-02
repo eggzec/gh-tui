@@ -44,7 +44,7 @@ type devPane struct {
 	// something to preview stays.
 	hov dev.Item
 	// previews reads and draws the preview of the hovered row.
-	previews *itempreview.Store
+	previews *itempreview.Drawer
 }
 
 // devRefsMsg is what a read of what a pull request names brought.
@@ -101,7 +101,7 @@ func (m *panesModal) openDev(svc DevService, refSvc refs.Service, keys config.Ke
 	st := dev.NewStyles(m.theme, m.icons)
 	p := &devPane{
 		svc: svc, refSvc: refSvc, model: dev.New(dev.Options{Repo: m.repo, Styles: st, HideClosedBy: true}), styles: st,
-		previews: itempreview.NewStore(itempreview.ServiceReader(svc), itempreview.WithContext(m.ctx)),
+		previews: itempreview.NewDrawer(itempreview.New(itempreview.WithReader(itempreview.ServiceReader(svc)), itempreview.WithContext(m.ctx))),
 	}
 	p.model.SetKeyMap(km)
 	m.dev = p
@@ -301,7 +301,10 @@ func (m *panesModal) loadPreview() tea.Cmd {
 		return nil
 	}
 	id := m.slots.Hover(paneDevelopment).ID
-	return p.previews.Load(id, p.hov)
+	if id == "" {
+		return nil
+	}
+	return p.previews.Show(p.hov)
 }
 
 // devPreview is the body of the preview of the hovered row.

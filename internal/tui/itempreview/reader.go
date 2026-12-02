@@ -7,6 +7,18 @@ import (
 	"github.com/eggzec/gh-tui/internal/service/pulls"
 )
 
+// Reader is what [Store] reads. The host adapts its service to it.
+type Reader interface {
+	CachedIssue(t core.Target) (core.IssuePreview, bool)
+	Issue(ctx context.Context, t core.Target) (core.IssuePreview, error)
+	CachedPull(t core.Target) (core.PullPreview, bool)
+	Pull(ctx context.Context, t core.Target) (core.PullPreview, error)
+	// CachedComments and Comments read the page of the comments of an issue or
+	// pull request after cursor, "" for the first.
+	CachedComments(t core.Target, cursor string) (core.Page[core.Comment], bool)
+	Comments(ctx context.Context, t core.Target, cursor string) (core.Page[core.Comment], error)
+}
+
 // PreviewService is what the previews of the rows read. *pulls.Service
 // satisfies it.
 type PreviewService interface {

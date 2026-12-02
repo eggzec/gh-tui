@@ -2,221 +2,295 @@ package itempreview
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/eggzec/gh-tui/internal/core"
-	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 )
 
-// Reader is what [Store] reads. The host adapts its service to it.
-type Reader interface {
-	CachedIssue(t core.Target) (core.IssuePreview, bool)
-	Issue(ctx context.Context, t core.Target) (core.IssuePreview, error)
-	CachedPull(t core.Target) (core.PullPreview, bool)
-	Pull(ctx context.Context, t core.Target) (core.PullPreview, error)
-	// CachedComments and Comments read the page of the comments of an issue or
-	// pull request after cursor, "" for the first.
-	CachedComments(t core.Target, cursor string) (core.Page[core.Comment], bool)
-	Comments(ctx context.Context, t core.Target, cursor string) (core.Page[core.Comment], error)
+var storeIDs atomic.Int64
+
+// key names an item: issues and pull requests of a repository share their
+// numbers, so the number is enough.
+type key struct {
+	repo core.RepoRef
+	n    int
 }
 
-var previewIDs atomic.Int64
+func keyOf(t core.Target) key { return key{t.Repo, t.Number} }
 
-// previewMsg is what a read of the preview of an item brought.
-type previewMsg struct {
-	id    int64
-	key   string
-	pull  bool
-	issue core.IssuePreview
-	prev  core.PullPreview
-	err   error
+type entry struct {
+	p core.ItemPreview
 }
 
-// Option customizes [NewStore].
-type Option func(*Store)
-
-// WithContext sets the context that the reads run with, which cancels them.
-func WithContext(ctx context.Context) Option {
-	return func(p *Store) { p.ctx = ctx }
+// gkey names one read: a group of one item.
+type gkey struct {
+	k key
+	g group
 }
 
-// drawnKey names the text of a preview at a width.
-type drawnKey struct {
-	key   string
-	width int
-}
-
-// Store turns the hovered row of a tree into the preview of its issue or
-// pull request: a cached read first, else a read in a command, drawn once per
-// width until what it shows changes. It is used by pointer, since it holds
-// maps that the drawn cache and the per-row guards change as it goes.
+// Store holds the previews of issues and pull requests by identity, and reads
+// what a caller needs of them. Its state changes only on the UI goroutine: the
+// reads run in commands and come back as messages for Update. It is used by
+// pointer.
 type Store struct {
-	r   Reader
-	ctx context.Context
-	id  int64
-	// issues and pulls are the previews read, by the key of the row.
-	issues map[string]core.IssuePreview
-	pulls  map[string]core.PullPreview
-	// loading holds the keys with a read out, and failed those whose read
-	// failed, which are read again after Retry.
-	loading map[string]bool
-	failed  map[string]bool
-	drawn   map[drawnKey]string
-	stamp   int
-	reads   int
+	id     int64
+	parent context.Context
+	ctx    context.Context
+	cancel context.CancelFunc
+	gen    int
+
+	r         Reader
+	commits   CommitsReader
+	refs      ReferencesReader
+	providers []Provider
+	auto      bool
+	capacity  int
+
+	items map[key]*entry
+	// order lists the keys oldest first, for eviction.
+	order []key
+	// wants is what callers asked of each item, so that a group waiting on
+	// another starts when that lands.
+	wants map[key]core.Fields
+	// flying holds the reads out, and failed those that failed, which are
+	// read again after Retry.
+	flying  map[gkey]bool
+	failed  map[gkey]bool
+	version int
 }
 
-// NewStore returns a Store that reads through r.
-func NewStore(r Reader, opts ...Option) *Store {
-	p := &Store{
-		r: r, ctx: context.Background(), id: previewIDs.Add(1),
-		issues: map[string]core.IssuePreview{}, pulls: map[string]core.PullPreview{},
-		loading: map[string]bool{}, failed: map[string]bool{}, drawn: map[drawnKey]string{},
+// New returns a Store. Without a reader it reads nothing.
+func New(opts ...Option) *Store {
+	s := &Store{
+		id: storeIDs.Add(1), parent: context.Background(), auto: true, capacity: defaultCapacity,
+		items: map[key]*entry{}, wants: map[key]core.Fields{},
+		flying: map[gkey]bool{}, failed: map[gkey]bool{},
 	}
 	for _, o := range opts {
-		o(p)
+		o(s)
 	}
-	return p
+	s.ctx, s.cancel = context.WithCancel(s.parent)
+	return s
 }
 
-// ID is what the messages of the previews carry.
-func (p *Store) ID() int64 { return p.id }
+// ID is what the messages of the store carry.
+func (s *Store) ID() int64 { return s.id }
 
-// Version changes when a read lands.
-func (p *Store) Version() int { return p.reads }
+// Version changes whenever something is merged into an item.
+func (s *Store) Version() int { return s.version }
 
-// Load returns the read of the preview of the item under key, when it has one
-// to show and neither holds nor is reading it. A preview the reader has cached
-// needs no read.
-func (p *Store) Load(key string, it dev.Item) tea.Cmd {
-	t := it.Ref.Target
-	if it.Ref.Problem != "" || p.loading[key] || p.failed[key] {
-		return nil
+// Get returns what the store holds of t: a copy, zero when it is unknown.
+func (s *Store) Get(t core.Target) core.ItemPreview {
+	e, ok := s.items[keyOf(t)]
+	if !ok {
+		return core.ItemPreview{}
 	}
-	r, ctx, id := p.r, p.ctx, p.id
-	switch it.Kind {
-	case dev.Issue, dev.Blocker:
-		if _, ok := p.issues[key]; ok {
-			return nil
-		}
-		if v, ok := r.CachedIssue(t); ok {
-			p.issues[key] = v
-			p.reads++
-			return nil
-		}
-		p.loading[key] = true
-		return func() tea.Msg {
-			v, err := r.Issue(ctx, t)
-			return previewMsg{id: id, key: key, issue: v, err: err}
-		}
-	case dev.Pull:
-		if _, ok := p.pulls[key]; ok {
-			return nil
-		}
-		if v, ok := r.CachedPull(t); ok {
-			p.pulls[key] = v
-			p.reads++
-			return nil
-		}
-		p.loading[key] = true
-		return func() tea.Msg {
-			v, err := r.Pull(ctx, t)
-			return previewMsg{id: id, key: key, pull: true, prev: v, err: err}
-		}
-	case dev.Header, dev.More, dev.None:
-	}
-	return nil
+	return e.p
 }
 
-// Handles reports whether msg is a read of these previews.
-func (p *Store) Handles(msg tea.Msg) bool {
-	m, ok := msg.(previewMsg)
-	return ok && m.id == p.id
+// entry returns the item of t, adding it and dropping the oldest idle one when
+// the store is full.
+func (s *Store) entry(t core.Target) *entry {
+	k := keyOf(t)
+	if e, ok := s.items[k]; ok {
+		if e.p.Target.Kind == "" {
+			e.p.Target.Kind = t.Kind
+		}
+		return e
+	}
+	e := &entry{p: core.ItemPreview{Target: t}}
+	s.items[k] = e
+	s.order = append(s.order, k)
+	for i := 0; len(s.items) > s.capacity && i < len(s.order); {
+		old := s.order[i]
+		if old == k || s.busy(old) {
+			i++
+			continue
+		}
+		delete(s.items, old)
+		delete(s.wants, old)
+		for g := range numGroups {
+			delete(s.failed, gkey{old, g})
+		}
+		s.order = append(s.order[:i], s.order[i+1:]...)
+	}
+	return e
 }
 
-// Update keeps the preview that a read brought, though the cursor has moved on
-// since: the preview shown stays where it is.
-func (p *Store) Update(msg tea.Msg) {
-	m, ok := msg.(previewMsg)
-	if !ok || m.id != p.id {
-		return
+// busy reports whether a read of the item is out.
+func (s *Store) busy(k key) bool {
+	for g := range numGroups {
+		if s.flying[gkey{k, g}] {
+			return true
+		}
 	}
-	delete(p.loading, m.key)
-	switch {
-	case m.err != nil:
-		if p.ctx.Err() != nil {
+	return false
+}
+
+// Seed merges what the host already knows of an item. A head that is newer
+// than the one held drops the other parts, so they are read again.
+func (s *Store) Seed(p core.ItemPreview) {
+	e := s.entry(p.Target)
+	before, head := e.p.Has(), e.p.Head
+	if p.Head.Loaded && e.p.Head.Loaded && p.Head.Value.UpdatedAt.After(e.p.Head.Value.UpdatedAt) {
+		e.p = core.ItemPreview{Target: e.p.Target}
+		before = 0
+	}
+	e.p.Merge(p)
+	if e.p.Has() != before || e.p.Head != head {
+		s.version++
+	}
+}
+
+// merge takes what a patch brings.
+func (s *Store) merge(e *entry, p core.ItemPreview) {
+	e.p.Merge(p)
+	s.version++
+}
+
+// Ensure fills what is missing of needs for t, and returns the command of the
+// reads that remain. Each part comes from the store, the providers, the
+// reader's cache, and then a read, in that order.
+func (s *Store) Ensure(t core.Target, needs core.Fields) tea.Cmd {
+	e := s.entry(t)
+	k := keyOf(t)
+	s.wants[k] |= needs
+	s.fill(e, needs)
+	return s.start(e, needs)
+}
+
+// fill takes the missing parts of needs from what needs no read.
+func (s *Store) fill(e *entry, needs core.Fields) {
+	t := e.p.Target
+	for _, prov := range s.providers {
+		miss := needs &^ e.p.Has()
+		if miss == 0 {
 			return
 		}
-		p.failed[m.key] = true
-	case m.pull:
-		p.pulls[m.key] = m.prev
-	default:
-		p.issues[m.key] = m.issue
-	}
-	for k := range p.drawn {
-		if k.key == m.key {
-			delete(p.drawn, k)
+		if p, ok := prov(t); ok {
+			if q := only(p, miss); q.Has() != 0 {
+				s.merge(e, q)
+			}
 		}
 	}
-	p.reads++
+	if s.r == nil {
+		return
+	}
+	switch t.Kind {
+	case core.KindIssue:
+		if needs&^e.p.Has()&issueFields != 0 {
+			if v, ok := s.r.CachedIssue(t); ok {
+				s.merge(e, only(core.ItemFromIssue(v), needs&^e.p.Has()))
+			}
+		}
+	case core.KindPull:
+		if needs&^e.p.Has()&pullFields != 0 {
+			if v, ok := s.r.CachedPull(t); ok {
+				s.merge(e, only(core.ItemFromPull(v), needs&^e.p.Has()))
+			}
+		}
+		if needs&^e.p.Has()&core.FieldCommits != 0 && s.commits != nil && e.p.Pull.Loaded {
+			if v, ok := s.commits.CachedCommits(t, e.p.Pull.Value.HeadSHA); ok {
+				s.merge(e, core.ItemPreview{Target: t, Commits: core.Known(core.CommitList{Items: v.Commits, Capped: v.Capped})})
+			}
+		}
+	}
+}
+
+// start returns the reads of the groups that fill a missing part of needs, and
+// are neither out nor failed, with what they depend on loaded.
+func (s *Store) start(e *entry, needs core.Fields) tea.Cmd {
+	if !s.auto {
+		return nil
+	}
+	k := keyOf(e.p.Target)
+	var cmds []tea.Cmd
+	for g := range numGroups {
+		gk := gkey{k, g}
+		if !g.forKind(e.p.Target.Kind) || g.fills()&needs&^e.p.Has() == 0 ||
+			s.flying[gk] || s.failed[gk] || !s.ready(g, e) {
+			continue
+		}
+		s.flying[gk] = true
+		cmds = append(cmds, s.read(g, e))
+	}
+	return tea.Batch(cmds...)
+}
+
+// Loading reports whether a read that brings f of t is out.
+func (s *Store) Loading(t core.Target, f core.Fields) bool {
+	for g := range numGroups {
+		if g.fills()&f != 0 && s.flying[gkey{keyOf(t), g}] {
+			return true
+		}
+	}
+	return false
+}
+
+// Failed reports whether a read that brings f of t failed.
+func (s *Store) Failed(t core.Target, f core.Fields) bool {
+	for g := range numGroups {
+		if g.fills()&f != 0 && s.failed[gkey{keyOf(t), g}] {
+			return true
+		}
+	}
+	return false
+}
+
+// Restart cancels the reads out and sets the context that new ones run with.
+// A read that was canceled counts as no failure, and one that still succeeds
+// is merged.
+func (s *Store) Restart(ctx context.Context) {
+	s.cancel()
+	s.parent = ctx
+	s.ctx, s.cancel = context.WithCancel(ctx)
+	s.gen++
+	clear(s.flying)
+}
+
+// Handles reports whether msg is a read of this store.
+func (s *Store) Handles(msg tea.Msg) bool {
+	m, ok := msg.(fetchedMsg)
+	return ok && m.id == s.id
+}
+
+// Update merges what a read brought, though the cursor has moved on since,
+// and returns the reads that the new parts allow.
+func (s *Store) Update(msg tea.Msg) tea.Cmd {
+	m, ok := msg.(fetchedMsg)
+	if !ok || m.id != s.id {
+		return nil
+	}
+	gk := gkey{keyOf(m.t), m.g}
+	current := m.gen == s.gen
+	if current {
+		delete(s.flying, gk)
+	}
+	if m.err != nil {
+		canceled := errors.Is(m.err, context.Canceled) || s.ctx.Err() != nil || !current
+		if !canceled {
+			s.failed[gk] = true
+			s.version++
+		}
+		return nil
+	}
+	e, ok := s.items[gk.k]
+	if !ok {
+		return nil
+	}
+	// A read that began before a newer head was seeded brings older parts.
+	if m.patch.Head.Loaded && e.p.Head.Loaded && m.patch.Head.Value.UpdatedAt.Before(e.p.Head.Value.UpdatedAt) {
+		return nil
+	}
+	s.merge(e, m.patch)
+	return s.start(e, s.wants[gk.k])
 }
 
 // Retry forgets the reads that failed, so that they are made again.
-func (p *Store) Retry() { clear(p.failed) }
-
-// Row is the hovered row to draw the preview of.
-type Row struct {
-	// Key names the row, and "" when nothing is hovered.
-	Key  string
-	Item dev.Item
-	// Refs feeds the preview of a header: the items under it.
-	Refs []core.Reference
-	// Loaded says that the tree has its rows, so that an empty one shows
-	// nothing rather than loading.
-	Loaded bool
-	// Stamp changes when the links or rows change, which drops the drawn text.
-	Stamp int
-}
-
-// View is the preview of the row, drawn once per width until what it shows
-// changes.
-func (p *Store) View(r Row, o Options) string {
-	if r.Stamp != p.stamp {
-		clear(p.drawn)
-		p.stamp = r.Stamp
-	}
-	if r.Key == "" {
-		if r.Loaded {
-			return Nothing(o)
-		}
-		return Loading(o)
-	}
-	k := drawnKey{r.Key, o.Width}
-	if s, ok := p.drawn[k]; ok {
-		return s
-	}
-	var s string
-	switch r.Item.Kind {
-	case dev.Header:
-		s = HeaderPreview(r.Refs, o)
-	case dev.Pull:
-		if v, ok := p.pulls[r.Key]; ok {
-			s = PullPreview(v, o)
-		}
-	case dev.Issue, dev.Blocker:
-		if v, ok := p.issues[r.Key]; ok {
-			s = IssuePreview(v, o)
-		}
-	case dev.More, dev.None:
-	}
-	if s == "" {
-		if p.failed[r.Key] {
-			return Nothing(o)
-		}
-		return Loading(o)
-	}
-	p.drawn[k] = s
-	return s
+func (s *Store) Retry() {
+	clear(s.failed)
+	s.version++
 }

@@ -45,7 +45,7 @@ type sidePanes struct {
 	// previews reads and draws the previews of the Development and Blockers
 	// rows, or is nil without a service. devHov and depHov are the rows they
 	// follow, which the last row with something to preview stays.
-	previews       *itempreview.Store
+	previews       *itempreview.Drawer
 	devHov, depHov dev.Item
 }
 
