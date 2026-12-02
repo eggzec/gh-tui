@@ -162,17 +162,6 @@ func (p *Previews) Update(msg tea.Msg) {
 	p.reads++
 }
 
-// issue and pull return the preview read under key, if it has landed.
-func (p *Previews) issue(key string) (core.IssuePreview, bool) {
-	v, ok := p.issues[key]
-	return v, ok
-}
-
-func (p *Previews) pull(key string) (core.PullPreview, bool) {
-	v, ok := p.pulls[key]
-	return v, ok
-}
-
 // Retry forgets the reads that failed, so that they are made again.
 func (p *Previews) Retry() { clear(p.failed) }
 

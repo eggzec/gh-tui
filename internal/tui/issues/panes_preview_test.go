@@ -116,7 +116,7 @@ func TestBlockersPreviewScrolls(t *testing.T) {
 	m.View()
 	press(t, h, "j")
 	m.View()
-	if got := m.side.zoom.Top(); got != 2 {
+	if got := blockersTop(m); got != 2 {
 		t.Fatalf("offset = %d after two j, want 2", got)
 	}
 	press(t, h, "tab")
@@ -124,7 +124,7 @@ func TestBlockersPreviewScrolls(t *testing.T) {
 	press(t, h, "tab")
 	m.View()
 	m.View()
-	if got := m.side.zoom.Top(); got != 2 {
+	if got := blockersTop(m); got != 2 {
 		t.Errorf("offset = %d after leaving and coming back, want 2", got)
 	}
 }

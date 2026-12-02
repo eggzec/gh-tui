@@ -70,7 +70,7 @@ func TestDevelopmentPreviewScrollKept(t *testing.T) {
 		m.View()
 	}
 	press(t, h, "tab")
-	want := m.dev.zoom.Top()
+	want := previewTop(m)
 	if want == 0 {
 		t.Fatal("the preview didn't scroll")
 	}
@@ -78,7 +78,7 @@ func TestDevelopmentPreviewScrollKept(t *testing.T) {
 	m.View()
 	press(t, h, "up")
 	m.View()
-	if got := m.dev.zoom.Top(); got != want {
+	if got := previewTop(m); got != want {
 		t.Fatalf("the offset of the preview is %d after hovering away and back, want %d", got, want)
 	}
 }
