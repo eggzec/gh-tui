@@ -62,8 +62,8 @@ type drawnPerson struct {
 // involvedPreview is the body of the preview of the hovered row, or the
 // placeholder for a row with no preview.
 func (m *panesModal) involvedPreview(b panes.Box) string {
-	if _, body, ok := m.involvedPreviewOf(b); ok {
-		return body
+	if _, body, ok := m.involvedPreviewOf(b); ok && m.pv != nil {
+		return m.showText(b, "inv:"+m.slots.Hover(b.Pane).ID, body)
 	}
 	return m.placeholderPreview(b)
 }

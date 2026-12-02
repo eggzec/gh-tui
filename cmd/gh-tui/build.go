@@ -46,6 +46,7 @@ import (
 	"github.com/eggzec/gh-tui/internal/tui/files"
 	"github.com/eggzec/gh-tui/internal/tui/history"
 	"github.com/eggzec/gh-tui/internal/tui/issues"
+	"github.com/eggzec/gh-tui/internal/tui/itempreview"
 	"github.com/eggzec/gh-tui/internal/tui/notifications"
 	"github.com/eggzec/gh-tui/internal/tui/owner"
 	"github.com/eggzec/gh-tui/internal/tui/pulls"
@@ -248,6 +249,12 @@ func build(ctx context.Context, file *config.File, logLevel, hostname, user, log
 		actionssvc.WithStore(entries), actionssvc.WithAccess(access), actionssvc.WithRunPageSize(size.Runs))
 	refSvc := refssvc.New(client, refssvc.WithTTL(ttl.References), refssvc.WithCapacity(mem.Entries), refssvc.WithStore(entries),
 		refssvc.WithPageSize(size.References), refssvc.WithHost(client.WebHost()))
+	// The previews of the issue and pull request modals read the commits and
+	// the references of the items they show.
+	previewOpts := []itempreview.Option{
+		itempreview.WithCommits(itempreview.CommitsFrom(pullSvc)),
+		itempreview.WithReferences(itempreview.ReferencesFrom(refSvc)),
+	}
 	// The views that link what a text names take this service, and read
 	// again when it publishes what it learned.
 	autolinkSvc := autolinkssvc.New(client, autolinkssvc.WithTTL(ttl.Autolinks), autolinkssvc.WithCapacity(mem.Entries), autolinkssvc.WithHost(client.WebHost()),
@@ -316,13 +323,13 @@ func build(ctx context.Context, file *config.File, logLevel, hostname, user, log
 		pullOpts = []pulls.Option{
 			pulls.WithAutolinks(links),
 			pulls.WithVoice(voice), pulls.WithIcons(icons), pulls.WithDates(dates), pulls.WithAvatars(pics), pulls.WithFacets(facetSvc),
-			pulls.WithChecks(actionSvc), pulls.WithCommitChecks(actionSvc), pulls.WithCommitChecksWatch(commitWatch), pulls.WithRunFollow(runFollow), pulls.WithCodeOwners(pullSvc), pulls.WithDevelopment(pullSvc), pulls.WithReferences(refSvc), pulls.WithBlobs(fileSvc), pulls.WithRepos(repoSvc), pulls.WithViewer(pulls.Viewer(viewer)),
+			pulls.WithChecks(actionSvc), pulls.WithCommitChecks(actionSvc), pulls.WithCommitChecksWatch(commitWatch), pulls.WithRunFollow(runFollow), pulls.WithCodeOwners(pullSvc), pulls.WithDevelopment(pullSvc, previewOpts...), pulls.WithReferences(refSvc), pulls.WithBlobs(fileSvc), pulls.WithRepos(repoSvc), pulls.WithViewer(pulls.Viewer(viewer)),
 			pulls.WithPrefetch(cfg.Prefetch), pulls.WithSlots(slots), pulls.WithConversation(cfg),
 		}
 		issueOpts = []issues.Option{
 			issues.WithVoice(voice), issues.WithIcons(icons), issues.WithDates(dates), issues.WithAvatars(pics), issues.WithFacets(facetSvc),
 			issues.WithRepos(repoSvc), issues.WithViewer(issues.Viewer(viewer)),
-			issues.WithPrefetch(cfg.Prefetch), issues.WithSlots(slots), issues.WithReferences(refSvc, refOpts...), issues.WithPreviews(pullSvc),
+			issues.WithPrefetch(cfg.Prefetch), issues.WithSlots(slots), issues.WithReferences(refSvc, refOpts...), issues.WithPreviews(pullSvc, previewOpts...),
 			issues.WithAutolinks(links),
 			issues.WithConversation(cfg),
 		}

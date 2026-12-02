@@ -43,8 +43,6 @@ type devPane struct {
 	// hov is the row that the preview follows, which the last row with
 	// something to preview stays.
 	hov dev.Item
-	// previews reads and draws the preview of the hovered row.
-	previews *itempreview.Drawer
 }
 
 // devRefsMsg is what a read of what a pull request names brought.
@@ -101,7 +99,6 @@ func (m *panesModal) openDev(svc DevService, refSvc refs.Service, keys config.Ke
 	st := dev.NewStyles(m.theme, m.icons)
 	p := &devPane{
 		svc: svc, refSvc: refSvc, model: dev.New(dev.Options{Repo: m.repo, Styles: st, HideClosedBy: true}), styles: st,
-		previews: itempreview.NewDrawer(itempreview.New(itempreview.WithReader(itempreview.ServiceReader(svc)), itempreview.WithContext(m.ctx))),
 	}
 	p.model.SetKeyMap(km)
 	m.dev = p
@@ -234,14 +231,21 @@ func (m *panesModal) readLinks() tea.Cmd {
 
 // devVersion changes when what the Development pane draws does.
 func (m *panesModal) devVersion() int {
-	if m.dev == nil {
-		return 0
+	v := 0
+	if m.dev != nil {
+		v = m.dev.model.Version()
 	}
-	return m.dev.model.Version() + m.dev.previews.Version()
+	if m.pv != nil {
+		v += m.pv.pager.Version()
+	}
+	return v
 }
 
 // restyleDev draws the pane again after a change of theme or icons.
 func (m *panesModal) restyleDev() {
+	if m.pv != nil {
+		m.pv.pager.SetStyles(m.theme, m.icons)
+	}
 	if m.dev != nil {
 		m.dev.styles = dev.NewStyles(m.theme, m.icons)
 		m.dev.model.SetStyles(m.dev.styles)
@@ -272,7 +276,7 @@ func (m *panesModal) refreshDev() {
 	if m.dev == nil {
 		return
 	}
-	m.dev.previews.Retry()
+	m.pv.pager.Retry()
 	m.cachedDev()
 	m.follow()
 }
@@ -297,14 +301,18 @@ func (m *panesModal) loadPreview() tea.Cmd {
 		return nil
 	}
 	l := m.layout()
-	if _, ok := l.Box(paneDevelopment, panes.Preview); !ok {
+	b, ok := l.Box(paneDevelopment, panes.Preview)
+	if !ok {
 		return nil
 	}
-	id := m.slots.Hover(paneDevelopment).ID
-	if id == "" {
+	if m.slots.Hover(paneDevelopment).ID == "" {
 		return nil
 	}
-	return p.previews.Show(p.hov)
+	t, ok := itempreview.TargetOf(p.hov)
+	if !ok {
+		return nil
+	}
+	return m.seedPreview(t, p.hov.Ref, b)
 }
 
 // devPreview is the body of the preview of the hovered row.
@@ -313,11 +321,22 @@ func (m *panesModal) devPreview(b panes.Box) string {
 	if p == nil {
 		return m.placeholderPreview(b)
 	}
-	o := itempreview.Options{Repo: m.repo, Styles: p.styles, Now: m.clock(), Width: b.Rect.Inner().W}
-	return p.previews.View(itempreview.Row{
-		Key: m.slots.Hover(b.Pane).ID, Item: p.hov, Refs: p.model.Group(p.hov.Group),
-		Loaded: p.model.Loaded(), Stamp: p.model.Version(),
-	}, o)
+	id := m.slots.Hover(b.Pane).ID
+	o := m.previewOptions(b)
+	switch {
+	case id == "":
+		if !p.model.Loaded() {
+			return m.showText(b, "loading", itempreview.Loading(o))
+		}
+		return m.showText(b, "nothing", itempreview.Nothing(o))
+	case p.hov.Kind == dev.Header:
+		return m.showText(b, id, itempreview.HeaderPreview(p.model.Group(p.hov.Group), o))
+	}
+	if _, ok := itempreview.TargetOf(p.hov); !ok {
+		return m.showText(b, "nothing", itempreview.Nothing(o))
+	}
+	in := b.Rect.Inner()
+	return m.pv.pager.Draw(in.W, in.H)
 }
 
 // clock is the time that ages are told from.
