@@ -1,9 +1,12 @@
 package search
 
 import (
+	"reflect"
 	"strings"
+	"unicode"
 
 	"charm.land/bubbles/v2/spinner"
+	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/eggzec/gh-tui/internal/core"
@@ -27,6 +30,10 @@ func (s *Section) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
 		return s.press(msg)
+	case tea.PasteMsg:
+		if cmd, ok := s.paste(msg); ok {
+			return cmd
+		}
 	case ui.AheadMsg:
 		if !s.focused {
 			return nil
@@ -64,6 +71,13 @@ func (s *Section) update(msg tea.Msg) tea.Cmd {
 			_, stale := s.staleView()
 			return s.spin.Update(msg, stale)
 		}
+	}
+	if s.typing && fromInput(msg) {
+		// The input's own ctrl+v answers with a message of its own.
+		var cmd tea.Cmd
+		s.input, cmd = s.input.Update(msg)
+		s.refreshComplete()
+		return cmd
 	}
 	cmds := make([]tea.Cmd, 0, len(s.hits)+3)
 	if _, ok := msg.(pager.CloseMsg); !ok {
@@ -170,6 +184,51 @@ func (s *Section) pressTyping(msg tea.KeyPressMsg) tea.Cmd {
 	s.input, cmd = s.input.Update(msg)
 	s.refreshComplete()
 	return cmd
+}
+
+// paste inserts pasted text into the query while it types, as one line, and
+// reports whether it handled the paste. The prompt of the preview takes its
+// own, which is left to the preview; anywhere else a paste is dropped, so
+// it neither moves the results nor starts a search.
+func (s *Section) paste(msg tea.PasteMsg) (tea.Cmd, bool) {
+	switch {
+	case !s.focused:
+		return nil, true
+	case s.typing:
+		text := oneLine(msg.Content)
+		if text == "" {
+			return nil, true
+		}
+		var cmd tea.Cmd
+		s.input, cmd = s.input.Update(tea.PasteMsg{Content: text})
+		s.refreshComplete()
+		return cmd, true
+	case s.preview && s.pv.Capturing():
+		return nil, false
+	}
+	return nil, true
+}
+
+// fromInput reports whether msg is one that the text input sent itself, such
+// as the clipboard's text after its ctrl+v.
+func fromInput(msg tea.Msg) bool {
+	t := reflect.TypeOf(msg)
+	return t != nil && t.PkgPath() == reflect.TypeFor[textinput.Model]().PkgPath()
+}
+
+// oneLine turns pasted text into a single line: a newline becomes a space
+// (none at the ends) and other control characters go.
+func oneLine(text string) string {
+	text = strings.Trim(text, "\r\n")
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			return ' '
+		case unicode.IsControl(r):
+			return -1
+		}
+		return r
+	}, text)
 }
 
 // startTyping focuses the query and makes it take the keys.
