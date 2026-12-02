@@ -28,7 +28,7 @@ type previewBody struct {
 	issue func() (head, body string)
 	// find is the text the pager jumps to, which is the query where the
 	// result's text holds it.
-	find string
+	find []string
 	// message, when set, is shown as it is instead of text, such as for a
 	// file that is binary or too large.
 	message string
@@ -93,7 +93,7 @@ func (s *Section) previewed() previewBody {
 			}
 			return head, strings.TrimRight(body, "\n") + "\n" + add
 		},
-		find: s.text,
+		find: queryTerms(s.text),
 	}
 }
 
@@ -270,8 +270,8 @@ func (s *Section) syncPreview() tea.Cmd {
 		// Nothing is selected, so nothing of the last hit may stay.
 		cmd = s.pv.SetContent("", "")
 	}
-	if p.find != "" {
-		cmd = tea.Batch(cmd, s.pv.SetSearch(p.find))
+	if len(p.find) > 0 {
+		cmd = tea.Batch(cmd, s.pv.SetSearchAny(p.find...))
 	}
 	return cmd
 }

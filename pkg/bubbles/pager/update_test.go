@@ -172,6 +172,31 @@ func TestSetSearch(t *testing.T) {
 	}
 }
 
+func TestSetSearchMissIsQuiet(t *testing.T) {
+	m := open(t, "lines.txt", numbered(20), WithSize(40, 11))
+	m.SetSearch("kiwi")
+	if m.Note() != noteNoMatch || !m.flashInfo || m.Query() != "" {
+		t.Errorf("note %q (info %v), query %q; want the quiet note and no search", m.Note(), m.flashInfo, m.Query())
+	}
+	m.SetSearch("LINE")
+	if m.Matches() == 0 {
+		t.Error("SetSearch should ignore case")
+	}
+	m = open(t, "lines.txt", numbered(100), WithSize(40, 11))
+	m.SetSearchAny("kiwi", "LINE X ")
+	if m.Matches() != 15 {
+		t.Errorf("any of the terms: %d matches, want 15", m.Matches())
+	}
+	// A typed search that finds nothing still fails loudly.
+	m = open(t, "lines.txt", numbered(20), WithSize(40, 11))
+	m, _ = keys(t, m, "/")
+	m = typeText(t, m, "kiwi")
+	m, _ = keys(t, m, "enter")
+	if m.Note() != noteNotFound || m.flashInfo {
+		t.Errorf("typed miss note %q (info %v), want %q", m.Note(), m.flashInfo, noteNotFound)
+	}
+}
+
 func TestSearchSteps(t *testing.T) {
 	m := open(t, "lines.txt", numbered(100), WithSize(40, 11))
 	m, _ = keys(t, m, "/")
