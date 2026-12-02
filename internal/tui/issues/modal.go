@@ -17,8 +17,8 @@ import (
 	issuesvc "github.com/eggzec/gh-tui/internal/service/issues"
 	"github.com/eggzec/gh-tui/internal/service/optimistic"
 	"github.com/eggzec/gh-tui/internal/tui/details"
+	"github.com/eggzec/gh-tui/internal/tui/itempreview"
 	"github.com/eggzec/gh-tui/internal/tui/prpanes/conv"
-	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 	"github.com/eggzec/gh-tui/internal/tui/prpanes/slots"
 	"github.com/eggzec/gh-tui/internal/tui/refs"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
@@ -204,7 +204,7 @@ func (s *Section) openDetail(repo core.RepoRef, number int, it *core.Issue, show
 	m.ctl.Nav.SetFocus(paneConversation)
 	m.side, m.refSvc = newSide(s.rawKeys), s.refs
 	if s.previews != nil {
-		m.side.previews = dev.NewPreviews(dev.ServiceReader(s.previews), dev.WithContext(ctx))
+		m.side.previews = itempreview.NewStore(itempreview.ServiceReader(s.previews), itempreview.WithContext(ctx))
 	}
 	m.slots = slots.New(paneSlots[:], func(title string, b panes.Box) []string {
 		return titleForms(title, b, m.icons.Ellipsis)

@@ -1,4 +1,4 @@
-package dev
+package itempreview
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/eggzec/gh-tui/internal/core"
+	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 )
 
 func TestHeaderPreviewPerGroup(t *testing.T) {
@@ -28,10 +29,10 @@ func TestHeaderPreviewPerGroup(t *testing.T) {
 		},
 		Mentioned: []core.Reference{issue(self, 4, "referenced one", core.StateOpen), bad},
 	}
-	rows := Build(links, Options{Repo: self, Styles: previewOpts("unicode").Styles})
+	rows := dev.Build(links, dev.Options{Repo: self, Styles: previewOpts("unicode").Styles})
 	for group, want := range map[string]string{
-		GroupCloses: "closed one", GroupLinked: "linked one",
-		GroupMentions: "mention one", GroupReferencedBy: "referenced one",
+		dev.GroupCloses: "closed one", dev.GroupLinked: "linked one",
+		dev.GroupMentions: "mention one", dev.GroupReferencedBy: "referenced one",
 	} {
 		got := ansi.Strip(HeaderPreview(rows.Groups[group], previewOpts("unicode")))
 		if !strings.Contains(got, want) || strings.Count(got, "\n") != 0 {
@@ -84,11 +85,11 @@ func (f *fakeReader) Pull(context.Context, core.Target) (core.PullPreview, error
 }
 
 func TestPreviewsLoad(t *testing.T) {
-	it := Item{Kind: Issue, Ref: issue(self, 1, "x", core.StateOpen)}
+	it := dev.Item{Kind: dev.Issue, Ref: issue(self, 1, "x", core.StateOpen)}
 	o := previewOpts("unicode")
 
 	f := &fakeReader{}
-	p := NewPreviews(f)
+	p := NewStore(f)
 	cmd := p.Load("a", it)
 	if cmd == nil {
 		t.Fatal("no read for an uncached preview")
@@ -110,12 +111,12 @@ func TestPreviewsLoad(t *testing.T) {
 		t.Error("a held preview was read again")
 	}
 
-	c := NewPreviews(&fakeReader{cached: true})
+	c := NewStore(&fakeReader{cached: true})
 	if c.Load("a", it) != nil || c.Version() != 1 {
 		t.Error("a cached preview needed a read")
 	}
 
-	bad := NewPreviews(&fakeReader{err: errors.New("boom")})
+	bad := NewStore(&fakeReader{err: errors.New("boom")})
 	bad.Update(bad.Load("a", it)())
 	if bad.Load("a", it) != nil {
 		t.Error("a failed read was repeated before Retry")
@@ -127,7 +128,7 @@ func TestPreviewsLoad(t *testing.T) {
 
 	skip := it
 	skip.Ref.Problem = "gone"
-	if NewPreviews(f).Load("a", skip) != nil {
+	if NewStore(f).Load("a", skip) != nil {
 		t.Error("an item with a problem was read")
 	}
 }

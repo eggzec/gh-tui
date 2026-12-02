@@ -1,4 +1,4 @@
-package dev
+package itempreview
 
 import (
 	"context"
@@ -7,9 +7,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/eggzec/gh-tui/internal/core"
+	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 )
 
-// Reader is what [Previews] reads. The host adapts its service to it.
+// Reader is what [Store] reads. The host adapts its service to it.
 type Reader interface {
 	CachedIssue(t core.Target) (core.IssuePreview, bool)
 	Issue(ctx context.Context, t core.Target) (core.IssuePreview, error)
@@ -33,12 +34,12 @@ type previewMsg struct {
 	err   error
 }
 
-// Option customizes [NewPreviews].
-type Option func(*Previews)
+// Option customizes [NewStore].
+type Option func(*Store)
 
 // WithContext sets the context that the reads run with, which cancels them.
 func WithContext(ctx context.Context) Option {
-	return func(p *Previews) { p.ctx = ctx }
+	return func(p *Store) { p.ctx = ctx }
 }
 
 // drawnKey names the text of a preview at a width.
@@ -47,11 +48,11 @@ type drawnKey struct {
 	width int
 }
 
-// Previews turns the hovered row of a tree into the preview of its issue or
+// Store turns the hovered row of a tree into the preview of its issue or
 // pull request: a cached read first, else a read in a command, drawn once per
 // width until what it shows changes. It is used by pointer, since it holds
 // maps that the drawn cache and the per-row guards change as it goes.
-type Previews struct {
+type Store struct {
 	r   Reader
 	ctx context.Context
 	id  int64
@@ -67,9 +68,9 @@ type Previews struct {
 	reads   int
 }
 
-// NewPreviews returns Previews that read through r.
-func NewPreviews(r Reader, opts ...Option) *Previews {
-	p := &Previews{
+// NewStore returns a Store that reads through r.
+func NewStore(r Reader, opts ...Option) *Store {
+	p := &Store{
 		r: r, ctx: context.Background(), id: previewIDs.Add(1),
 		issues: map[string]core.IssuePreview{}, pulls: map[string]core.PullPreview{},
 		loading: map[string]bool{}, failed: map[string]bool{}, drawn: map[drawnKey]string{},
@@ -81,22 +82,22 @@ func NewPreviews(r Reader, opts ...Option) *Previews {
 }
 
 // ID is what the messages of the previews carry.
-func (p *Previews) ID() int64 { return p.id }
+func (p *Store) ID() int64 { return p.id }
 
 // Version changes when a read lands.
-func (p *Previews) Version() int { return p.reads }
+func (p *Store) Version() int { return p.reads }
 
 // Load returns the read of the preview of the item under key, when it has one
 // to show and neither holds nor is reading it. A preview the reader has cached
 // needs no read.
-func (p *Previews) Load(key string, it Item) tea.Cmd {
+func (p *Store) Load(key string, it dev.Item) tea.Cmd {
 	t := it.Ref.Target
 	if it.Ref.Problem != "" || p.loading[key] || p.failed[key] {
 		return nil
 	}
 	r, ctx, id := p.r, p.ctx, p.id
 	switch it.Kind {
-	case Issue, Blocker:
+	case dev.Issue, dev.Blocker:
 		if _, ok := p.issues[key]; ok {
 			return nil
 		}
@@ -110,7 +111,7 @@ func (p *Previews) Load(key string, it Item) tea.Cmd {
 			v, err := r.Issue(ctx, t)
 			return previewMsg{id: id, key: key, issue: v, err: err}
 		}
-	case Pull:
+	case dev.Pull:
 		if _, ok := p.pulls[key]; ok {
 			return nil
 		}
@@ -124,20 +125,20 @@ func (p *Previews) Load(key string, it Item) tea.Cmd {
 			v, err := r.Pull(ctx, t)
 			return previewMsg{id: id, key: key, pull: true, prev: v, err: err}
 		}
-	case Header, More, None:
+	case dev.Header, dev.More, dev.None:
 	}
 	return nil
 }
 
 // Handles reports whether msg is a read of these previews.
-func (p *Previews) Handles(msg tea.Msg) bool {
+func (p *Store) Handles(msg tea.Msg) bool {
 	m, ok := msg.(previewMsg)
 	return ok && m.id == p.id
 }
 
 // Update keeps the preview that a read brought, though the cursor has moved on
 // since: the preview shown stays where it is.
-func (p *Previews) Update(msg tea.Msg) {
+func (p *Store) Update(msg tea.Msg) {
 	m, ok := msg.(previewMsg)
 	if !ok || m.id != p.id {
 		return
@@ -163,13 +164,13 @@ func (p *Previews) Update(msg tea.Msg) {
 }
 
 // Retry forgets the reads that failed, so that they are made again.
-func (p *Previews) Retry() { clear(p.failed) }
+func (p *Store) Retry() { clear(p.failed) }
 
 // Row is the hovered row to draw the preview of.
 type Row struct {
 	// Key names the row, and "" when nothing is hovered.
 	Key  string
-	Item Item
+	Item dev.Item
 	// Refs feeds the preview of a header: the items under it.
 	Refs []core.Reference
 	// Loaded says that the tree has its rows, so that an empty one shows
@@ -181,7 +182,7 @@ type Row struct {
 
 // View is the preview of the row, drawn once per width until what it shows
 // changes.
-func (p *Previews) View(r Row, o PreviewOptions) string {
+func (p *Store) View(r Row, o Options) string {
 	if r.Stamp != p.stamp {
 		clear(p.drawn)
 		p.stamp = r.Stamp
@@ -198,17 +199,17 @@ func (p *Previews) View(r Row, o PreviewOptions) string {
 	}
 	var s string
 	switch r.Item.Kind {
-	case Header:
+	case dev.Header:
 		s = HeaderPreview(r.Refs, o)
-	case Pull:
+	case dev.Pull:
 		if v, ok := p.pulls[r.Key]; ok {
 			s = PullPreview(v, o)
 		}
-	case Issue, Blocker:
+	case dev.Issue, dev.Blocker:
 		if v, ok := p.issues[r.Key]; ok {
 			s = IssuePreview(v, o)
 		}
-	case More, None:
+	case dev.More, dev.None:
 	}
 	if s == "" {
 		if p.failed[r.Key] {
