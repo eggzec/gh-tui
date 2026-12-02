@@ -49,12 +49,13 @@ func TestOrder(t *testing.T) {
 	}{
 		{"none", nil, []string{}},
 		{"unsorted", files("c.go", "a.go", "b.go"), []string{"a.go", "b.go", "c.go"}},
+		{"folders first", files("a.go", "dir/x.go", "b.go"), []string{"dir/x.go", "a.go", "b.go"}},
 		{"duplicates", files("b.go", "a.go", "b.go", "a.go"), []string{"a.go", "b.go"}},
 		// Byte order puts "-" and "." before "/", and capitals before lowercase.
 		{
-			"nested paths in byte order",
+			"nested paths",
 			files("a/b.go", "a.go", "a-b.go", "a/a/z.go", "B.go", "b.go"),
-			[]string{"B.go", "a-b.go", "a.go", "a/a/z.go", "a/b.go", "b.go"},
+			[]string{"a/a/z.go", "a/b.go", "B.go", "a-b.go", "a.go", "b.go"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

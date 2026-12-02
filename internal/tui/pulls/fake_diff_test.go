@@ -68,13 +68,13 @@ func TestDiffSourceServesTheFilesOfThePane(t *testing.T) {
 	_, m, svc := rangePanes(t, sampleCommits(nil), func(svc *fakeService) { svc.changed = patched() })
 	reads := len(svc.fileReads)
 	src := m.diffSource()
-	if got, want := diffPaths(readAll(t, src.fetch(""))), []string{"a.go", "docs/c.md", "internal/b.go"}; !slices.Equal(got, want) {
+	if got, want := diffPaths(readAll(t, src.fetch(""))), []string{"docs/c.md", "internal/b.go", "a.go"}; !slices.Equal(got, want) {
 		t.Errorf("whole patch = %v, want the files in tree order %v", got, want)
 	}
 	if got := diffPaths(readAll(t, src.fetch("docs/c.md"))); !slices.Equal(got, []string{"docs/c.md"}) {
 		t.Errorf("one file = %v, want only docs/c.md", got)
 	}
-	if got := src.paths(); !slices.Equal(got, []string{"a.go", "docs/c.md", "internal/b.go"}) {
+	if got := src.paths(); !slices.Equal(got, []string{"docs/c.md", "internal/b.go", "a.go"}) {
 		t.Errorf("paths = %v, want tree order", got)
 	}
 	if len(svc.fileReads) != reads {

@@ -12,8 +12,8 @@ import (
 	"github.com/eggzec/gh-tui/pkg/bubbles/panes"
 )
 
-// focusZoomedDiff moves the tree to a.go and gives the diff beside
-// it the focus.
+// focusZoomedDiff moves the tree to a.go, the last file of the tree, and gives
+// the diff beside it the focus.
 func focusZoomedDiff(t *testing.T, h *host, m *panesModal) *diffOverlay {
 	t.Helper()
 	const path = "a.go"
@@ -133,7 +133,7 @@ func TestFilesDiffStepsThroughTheFilesAndTheTreeFollows(t *testing.T) {
 	t.Parallel()
 	h, m, _ := zoomedFiles(t, patched(), nil)
 	o := focusZoomedDiff(t, h, m)
-	for _, k := range []string{"J", "space"} {
+	for _, k := range []string{"K", "space"} {
 		before := m.files.pv.path
 		press(t, h, k)
 		modalScreen(t, h)
@@ -274,7 +274,7 @@ func TestFilesDiffTitleKeepsTheFileAndThePercent(t *testing.T) {
 	h, m, _ := zoomedFiles(t, patched(), nil)
 	focusZoomedDiff(t, h, m)
 	got := ansi.Strip(modalScreen(t, h))
-	if !strings.Contains(got, "a.go (1/3)") || !strings.Contains(got, "hunks only · 0%") {
+	if !strings.Contains(got, "a.go (3/3)") || !strings.Contains(got, "hunks only · 0%") {
 		t.Errorf("the title of the diff beside the tree lost the file or the percentage:\n%s", got)
 	}
 	if strings.Contains(got, "hunks only [") {
