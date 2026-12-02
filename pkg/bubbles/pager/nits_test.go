@@ -52,7 +52,7 @@ func TestMaskRevealThatLeavesTheRowHiddenFlashesNotFound(t *testing.T) {
 	m, _ := maskPager(t, WithReveal(func(int) ([]int32, bool) { return foldMask(30), true }))
 	m.SetVisible(foldMask(30), foldAnchor)
 	_ = m.SetSearch("row 5")
-	if m.flash != noteNotFound || m.Shown() != 23 || m.search.cur != -1 {
+	if m.flash != noteNoMatch || m.Shown() != 23 || m.search.cur != -1 {
 		t.Errorf("note %q, %d shown, current %d", m.flash, m.Shown(), m.search.cur)
 	}
 }
@@ -66,7 +66,7 @@ func TestMaskRevealKeepsTheCounterWhenRefused(t *testing.T) {
 	}
 	// Every row matches, so match 5 is on row 5, which the fold hides.
 	m.jump(5)
-	if m.search.cur != 0 || m.search.curLine != 0 || m.flash != noteNotFound {
+	if m.search.cur != 0 || m.search.curLine != 0 || m.flash != noteNoMatch {
 		t.Errorf("counter moved to %d (line %d), note %q", m.search.cur, m.search.curLine, m.flash)
 	}
 }

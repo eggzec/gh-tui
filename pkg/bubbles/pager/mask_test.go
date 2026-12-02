@@ -143,7 +143,7 @@ func TestMaskRevealRefusedKeepsTheMatchHidden(t *testing.T) {
 	m, _ := maskPager(t, WithReveal(func(int) ([]int32, bool) { return nil, false }))
 	m.SetVisible(foldMask(30), foldAnchor)
 	_ = m.SetSearch("row 5")
-	if m.Shown() != 23 || m.topLine() == 5 || m.flash != noteNotFound {
+	if m.Shown() != 23 || m.topLine() == 5 || m.flash != noteNoMatch {
 		t.Errorf("%d shown, top %d, note %q", m.Shown(), m.topLine(), m.flash)
 	}
 }
