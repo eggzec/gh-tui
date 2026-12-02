@@ -2,9 +2,12 @@ package itempreview
 
 import (
 	"context"
+	"slices"
+	"time"
 
 	"github.com/eggzec/gh-tui/internal/core"
 	"github.com/eggzec/gh-tui/internal/service/pulls"
+	"github.com/eggzec/gh-tui/internal/service/refs"
 )
 
 // Reader is what [Store] reads. The host adapts its service to it.
@@ -45,6 +48,76 @@ func previewQuery(t core.Target) pulls.PreviewQuery {
 
 func commentsQuery(t core.Target, cursor string) pulls.CommentsQuery {
 	return pulls.CommentsQuery{Repo: t.Repo, Number: t.Number, Cursor: cursor}
+}
+
+// CommitsService is what the commits of a pull request are read from.
+// *pulls.Service satisfies it.
+type CommitsService interface {
+	CachedPullCommits(q pulls.PullCommitsQuery) (core.PullCommits, bool)
+	PullCommits(ctx context.Context, q pulls.PullCommitsQuery) (core.PullCommits, error)
+}
+
+var _ CommitsService = (*pulls.Service)(nil)
+
+// CommitsFrom adapts a CommitsService to a CommitsReader.
+func CommitsFrom(s CommitsService) CommitsReader { return commitsFrom{s} }
+
+type commitsFrom struct{ s CommitsService }
+
+func commitsQuery(t core.Target, head string) pulls.PullCommitsQuery {
+	return pulls.PullCommitsQuery{Repo: t.Repo, Number: t.Number, Head: head}
+}
+
+func (c commitsFrom) CachedCommits(t core.Target, head string) (core.PullCommits, bool) {
+	return c.s.CachedPullCommits(commitsQuery(t, head))
+}
+
+func (c commitsFrom) Commits(ctx context.Context, t core.Target, head string) (core.PullCommits, error) {
+	return c.s.PullCommits(ctx, commitsQuery(t, head))
+}
+
+// ReferencesService is what the references of an issue are read from.
+// *refs.Service satisfies it.
+type ReferencesService interface {
+	References(ctx context.Context, q refs.Query) (core.References, error)
+	Mentions(ctx context.Context, q refs.MentionsQuery) (core.Page[core.Reference], error)
+}
+
+var _ ReferencesService = (*refs.Service)(nil)
+
+// ReferencesFrom adapts a ReferencesService to a ReferencesReader. It lists
+// the pull requests that close the issue, then those that link it in their
+// text, then the first page of those that mention it, each once.
+func ReferencesFrom(s ReferencesService) ReferencesReader { return referencesFrom{s} }
+
+type referencesFrom struct{ s ReferencesService }
+
+func (r referencesFrom) ReferencingPulls(ctx context.Context, t core.Target, updated time.Time) ([]core.Reference, error) {
+	refsOf, err := r.s.References(ctx, refs.Query{Repo: t.Repo, Number: t.Number, Updated: updated})
+	if err != nil {
+		return nil, err
+	}
+	m, err := r.s.Mentions(ctx, refs.MentionsQuery{Repo: t.Repo, Number: t.Number})
+	if err != nil {
+		return nil, err
+	}
+	all := slices.Concat(refsOf.Closing, refsOf.Written, m.Items)
+	seen := make(map[string]bool, len(all))
+	var out []core.Reference
+	for i := range all {
+		ref := all[i]
+		if ref.Target.Kind != core.KindPull {
+			continue
+		}
+		if !ref.Target.HasRepo() {
+			ref.Target.Repo = t.Repo
+		}
+		if k := ref.Target.String(); !seen[k] {
+			seen[k] = true
+			out = append(out, ref)
+		}
+	}
+	return out, nil
 }
 
 func (r serviceReader) CachedComments(t core.Target, cursor string) (core.Page[core.Comment], bool) {
