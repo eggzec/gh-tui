@@ -8,7 +8,8 @@ import (
 
 // previewTop is how far the preview of the hovered Development row is scrolled.
 func previewTop(m *panesModal) int {
-	return m.slots.Previews().Get(slots.Key{Pane: paneDevelopment, ID: m.slots.Hover(paneDevelopment).ID})
+	pos := m.pv.pager.Position()
+	return pos.Top + pos.Cursor
 }
 
 // TestSplitKeyRule holds the rule of a zoomed pane that has a preview: j and k

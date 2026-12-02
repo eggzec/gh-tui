@@ -78,6 +78,8 @@ type panesModal struct {
 
 	// dev is the Development pane, nil when the section has no service for it.
 	dev *devPane
+	// pv is the pager of the previews of the Development and Involved panes.
+	pv *itemPreview
 
 	// blobs reads the files the diff shows whole, nil when the section has none.
 	blobs Blobs
@@ -200,6 +202,7 @@ func (s *Section) openPanes(repo core.RepoRef, number int, pr *core.PullRequest,
 	m.findErr = ui.ErrorText("list the changed files", core.Target{Repo: repo, Number: number}.String(), findVoice)
 	m.inv = newInvolved(m.keys.inv)
 	m.SetTheme(s.theme)
+	m.newItemPreview(ctx, s)
 	switch {
 	case cached:
 		m.detail, m.loaded = cachedDetail, true
@@ -323,8 +326,8 @@ func (m *panesModal) Update(msg tea.Msg) (cmd tea.Cmd) {
 		m.arm = nil
 		cmd = tea.Batch(cmd, syncCmd, arm, m.readRange(), m.readFindings(), m.loadLog(), m.loadNotes(), m.syncFilesDiff(), m.linksAsk(), m.convAsk())
 	}()
-	if m.dev != nil && m.dev.previews.Handles(msg) {
-		return m.dev.previews.Update(msg)
+	if cmd, ok := m.updatePreview(msg); ok {
+		return cmd
 	}
 	switch msg := msg.(type) {
 	case panesDetailMsg:
@@ -521,6 +524,9 @@ func (m *panesModal) receive(msg panesDetailMsg) tea.Cmd {
 func (m *panesModal) press(msg tea.KeyPressMsg) tea.Cmd {
 	k := m.keys
 	l := m.layout()
+	if pg, ok := m.previewPager(l); ok && pg.Capturing() {
+		return pg.Press(msg)
+	}
 	switch p, isDigit := k.digit(msg); {
 	case keymap.Matches(msg, k.next):
 		m.ctl.Tab(l, 1)
@@ -553,6 +559,9 @@ func (m *panesModal) press(msg tea.KeyPressMsg) tea.Cmd {
 	case keymap.Matches(msg, k.find):
 		return m.openFind()
 	case m.ctl.Nav.InPreview(l):
+		if cmd, ok := m.pressPreview(l, msg); ok {
+			return cmd
+		}
 		if cmd, ok := m.pressOther(l, msg); ok {
 			return cmd
 		}

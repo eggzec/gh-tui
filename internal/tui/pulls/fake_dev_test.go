@@ -2,6 +2,7 @@ package pulls
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 
@@ -47,9 +48,13 @@ func (f *fakeDev) IssuePreview(_ context.Context, q pulls.PreviewQuery) (core.Is
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.issueReads = append(f.issueReads, q.Number)
+	var body strings.Builder
+	for i := 1; i <= f.body; i++ {
+		fmt.Fprintf(&body, "Early %d.\n\n", i)
+	}
 	return core.IssuePreview{
 		Reference: devRef(core.KindIssue, q.Number, "Issue title"),
-		Author:    "ada", Body: strings.Repeat("a line of the body\n", f.body),
+		Author:    "ada", Body: body.String(),
 	}, nil
 }
 

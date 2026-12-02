@@ -237,6 +237,10 @@ func (m *panesModal) KeyLayers() []keyhelp.Layer {
 		}
 		return []keyhelp.Layer{own, layers[len(layers)-1]}
 	}
+	if pg, ok := m.previewPager(l); ok && ctx == ctxPreview {
+		// The preview takes the keys of the pager: moves, find and filter.
+		return []keyhelp.Layer{own, ui.PagerLayer(ctxPreview, pg.Pager())}
+	}
 	if ctx == ctxPreview {
 		var all []key.Binding
 		for _, row := range k.scroll.FullHelp() {
