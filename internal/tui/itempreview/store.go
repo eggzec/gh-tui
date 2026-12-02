@@ -57,8 +57,8 @@ type Store struct {
 	wants map[key]core.Fields
 	// flying holds the reads out, and failed those that failed, which are
 	// read again after Retry.
-	flying  map[gkey]bool
-	failed  map[gkey]bool
+	flying map[gkey]bool
+	failed map[gkey]bool
 	// older holds the reads that brought a head older than the one seeded and
 	// were dropped; asking again would bring the same, so they wait for a
 	// retry, a restart or a newer seed.
