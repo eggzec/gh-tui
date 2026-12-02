@@ -75,10 +75,10 @@ func (s *Section) readPreview() tea.Cmd {
 		return readAround(&l.feed, s.previewRows, s.readCode)
 	}
 	l, shown := s.visibleHits()
-	if !shown || s.previewer == nil {
+	if !shown {
 		return nil
 	}
-	return readAround(&l.feed, s.previewRows, s.readExtra)
+	return readAround(&l.feed, s.previewRows, s.readHit)
 }
 
 // readAround reads the item under the cursor of f first, then those within

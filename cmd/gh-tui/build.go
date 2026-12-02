@@ -378,10 +378,9 @@ func build(ctx context.Context, file *config.File, logLevel, hostname, user, log
 			Repos:    reposvc.NewPreviews(client, reposvc.WithInfoTTL(ttl.RepoInfo), reposvc.WithCapacity(mem.Entries)),
 			Users:    searchPreviews,
 			Commits:  searchPreviews,
-			Issues:   refSvc,
-			Pulls:    pullSvc,
 			Ellipsis: icons.Ellipsis,
 		})),
+		searchpage.WithItemPreview(append(slices.Clone(previewOpts), itempreview.WithReader(itempreview.ServiceReader(pullSvc)))...),
 	}
 	layout := tui.Layout{
 		Files:    files.New(ctx, fileSvc, cfg.Keys, fileOpts...),

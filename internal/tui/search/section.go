@@ -22,6 +22,8 @@ import (
 	"github.com/eggzec/gh-tui/internal/obs"
 	"github.com/eggzec/gh-tui/internal/service/search"
 	"github.com/eggzec/gh-tui/internal/tui/details"
+	"github.com/eggzec/gh-tui/internal/tui/itempreview"
+	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 	"github.com/eggzec/gh-tui/pkg/bubbles/pager"
 	"github.com/eggzec/gh-tui/pkg/markdown"
@@ -142,6 +144,16 @@ type Section struct {
 	// filled with.
 	pv    pager.Model
 	pvKey string
+	// items reads issues and pull requests, which item shows while itemOn,
+	// instead of pv. pvW and pvH are the size of the preview, and shownW the
+	// width the item was last shown for.
+	items     *itempreview.Store
+	item      *itempreview.Pager
+	itemOpts  []itempreview.Option
+	itemOn    bool
+	pvW, pvH  int
+	shownW    int
+	devStyles dev.Styles
 	// md renders the bodies of issues for the preview, and is nil until the
 	// first one is.
 	md *markdown.Renderer
@@ -264,6 +276,7 @@ func New(ctx context.Context, svc Service, keys config.Keymap, opts ...Option) *
 		s.setPrefetch(*p)
 	}
 	s.pv = newPager(s.keys)
+	s.newItemPreview(keys)
 	s.input = textinput.New()
 	s.input.Prompt = ""
 	s.input.Placeholder = "Search repos, issues, pull requests, code, users, commits, topics"
@@ -282,7 +295,7 @@ func (s *Section) Init() tea.Cmd {
 // Capturing reports whether the page takes every key, which it does while
 // the query types, or the prompt of the results' find or filter is open.
 func (s *Section) Capturing() bool {
-	return s.focused && (s.typing || s.feedCapturing() || s.preview && s.pv.Capturing())
+	return s.focused && (s.typing || s.feedCapturing() || s.preview && s.pvCapturing())
 }
 
 // Query returns the query the results are for.
@@ -311,6 +324,8 @@ func (s *Section) SetTheme(t ui.Theme) {
 	clear(s.langs)
 	s.input.SetStyles(inputStyles(t))
 	s.pv.SetStyles(t.Pager(s.icons))
+	s.item.SetStyles(t, s.icons)
+	s.devStyles = dev.NewStyles(t, s.icons)
 	if s.md != nil {
 		s.md.SetStyle(t.Thread(s.icons).Markdown)
 		s.md.SetGlyphs(s.icons.Markdown)

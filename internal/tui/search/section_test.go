@@ -133,11 +133,11 @@ func TestSwitchingKindsUsesTheCache(t *testing.T) {
 	typeText(t, s, "tea")
 	before := svc.fetches()
 	press(t, s, "esc", "2")
-	if s.Kind() != core.SearchIssues || !strings.Contains(screen(s), "Terminal tea renders twice after resize") {
+	if s.Kind() != core.SearchIssues || !strings.Contains(screen(s), "Terminal tea renders twic") {
 		t.Fatalf("2 should show the issues:\n%s", screen(s))
 	}
 	press(t, s, "3")
-	if !strings.Contains(screen(s), "render only the cells that changed") {
+	if !strings.Contains(screen(s), "Tea: render only the cells") {
 		t.Errorf("3 should show the pull requests:\n%s", screen(s))
 	}
 	if n := svc.fetches(); n != before {

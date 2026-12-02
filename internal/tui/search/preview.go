@@ -9,7 +9,6 @@ import (
 
 	"github.com/eggzec/gh-tui/internal/core"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
-	"github.com/eggzec/gh-tui/pkg/bubbles/keyhelp"
 	"github.com/eggzec/gh-tui/pkg/bubbles/keymap"
 	"github.com/eggzec/gh-tui/pkg/bubbles/pager"
 )
@@ -23,8 +22,11 @@ type previewBody struct {
 	// text builds what the pager shows as it is; it is only called when the
 	// key changed.
 	text func() string
-	// issue, for an issue or a pull request, builds the header and the
-	// markdown body, which the pager shows rendered.
+	// item, for an issue or a pull request, is the hit the item preview
+	// shows, instead of the pager of the text.
+	item *core.SearchHit
+	// issue builds the header and the markdown body, which the pager shows
+	// rendered.
 	issue func() (head, body string)
 	// find is the text the pager jumps to, which is the query where the
 	// result's text holds it.
@@ -82,19 +84,7 @@ func (s *Section) previewed() previewBody {
 	if h.Kind == core.SearchUsers {
 		return s.readBody("user", h.User.Login, h, userText(h.User))
 	}
-	suffix, add := s.extraText(h)
-	return previewBody{
-		key:  "issue " + hitKey(h) + " " + s.text + suffix,
-		name: hitKey(h),
-		issue: func() (string, string) {
-			head, body := issueParts(h)
-			if add == "" {
-				return head, body
-			}
-			return head, strings.TrimRight(body, "\n") + "\n" + add
-		},
-		find: queryTerms(s.text),
-	}
+	return previewBody{key: "item " + hitKey(h) + " " + s.text, item: &h}
 }
 
 // readBody returns the preview of a hit whose text is its own, plain, with
@@ -185,52 +175,6 @@ func userText(u core.SearchUser) string {
 	return fmt.Sprintf("%s\n\nType: %s\n", u.Login, kind)
 }
 
-// issueText describes an issue or a pull request: its title, who opened it
-// and in what state, its labels and its body.
-func issueText(h core.SearchHit) string {
-	head, body := issueParts(h)
-	if body == "" {
-		return head
-	}
-	return head + "\n" + body + "\n"
-}
-
-// issueParts splits an issue's text into its header lines and its body.
-func issueParts(h core.SearchHit) (head, body string) {
-	i := h.Issue
-	state := fmt.Sprint(i.State)
-	if h.Draft {
-		state += " (draft)"
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "%s\n\n", i.Title)
-	fmt.Fprintf(&b, "State: %s\n", state)
-	if i.Author.Login != "" {
-		fmt.Fprintf(&b, "Author: %s\n", i.Author.Login)
-	}
-	if len(i.Labels) > 0 {
-		names := make([]string, len(i.Labels))
-		for j, l := range i.Labels {
-			names[j] = l.Name
-		}
-		fmt.Fprintf(&b, "Labels: %s\n", strings.Join(names, ", "))
-	}
-	if len(i.Assignees) > 0 {
-		names := make([]string, len(i.Assignees))
-		for j, u := range i.Assignees {
-			names[j] = u.Login
-		}
-		fmt.Fprintf(&b, "Assignees: %s\n", strings.Join(names, ", "))
-	}
-	if !i.UpdatedAt.IsZero() {
-		fmt.Fprintf(&b, "Updated: %s\n", i.UpdatedAt.Format("2006-01-02 15:04"))
-	}
-	if i.Comments > 0 {
-		fmt.Fprintf(&b, "Comments: %d\n", i.Comments)
-	}
-	return b.String(), i.Body
-}
-
 // codeText is the path of a code hit with the fragments that matched.
 func codeText(h core.CodeHit) string {
 	var b strings.Builder
@@ -246,9 +190,13 @@ func codeText(h core.CodeHit) string {
 // text has one.
 func (s *Section) syncPreview() tea.Cmd {
 	p := s.previewed()
-	if p.key == s.pvKey {
+	if p.item != nil {
+		return s.syncItem(p.key, *p.item)
+	}
+	if p.key == s.pvKey && !s.itemOn {
 		return nil
 	}
+	s.leaveItem()
 	s.pvKey = p.key
 	var cmd tea.Cmd
 	switch {
@@ -280,15 +228,8 @@ func (s *Section) syncPreview() tea.Cmd {
 // still do, and the pager reads the rest.
 func (s *Section) pressPreview(msg tea.KeyPressMsg) tea.Cmd {
 	k := &s.keys
-	if !s.pv.Capturing() && (keymap.Matches(msg, k.Select) || keymap.Matches(msg, k.Refresh)) {
+	if !s.pvCapturing() && (keymap.Matches(msg, k.Select) || keymap.Matches(msg, k.Refresh)) {
 		return s.pressResults(msg)
 	}
-	var cmd tea.Cmd
-	s.pv, cmd = s.pv.Update(msg)
-	return cmd
-}
-
-// previewLayer returns the keys of the preview.
-func (s *Section) previewLayer() keyhelp.Layer {
-	return ui.PagerLayer("search_preview", &s.pv, s.keys.Select, s.keys.Refresh)
+	return s.pvPress(msg)
 }

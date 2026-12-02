@@ -77,7 +77,7 @@ func (s *Section) panes() []string {
 	preview := func(w int) []string {
 		c := panes.Content{
 			TopLeft: s.titleForms(paneDefs[1].Name, w),
-			Body:    s.pv.View(),
+			Body:    s.pvView(),
 			Focus:   s.focused && s.area == resultsArea && s.preview,
 		}
 		return strings.Split(s.st.frames.Frame(c, w, rh+2), "\n")
