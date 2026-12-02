@@ -22,6 +22,10 @@ import (
 // trees are those of the pull request modal, so the keys are the same.
 const ctxSideInvolved = "pull_involved"
 
+// ctxPreview is the context of the keys of the preview beside a list, which
+// the pull request modal shares.
+const ctxPreview = "pull_preview"
+
 // sideKeys returns the tree keys of the side panes: the context has no mark
 // action, which a tree of people or issues has nothing to mark for.
 func sideKeys(keys config.Keymap) treeview.KeyMap {
@@ -42,11 +46,14 @@ type sidePanes struct {
 	// refs and mentions are what the Development pane lists.
 	refs     core.References
 	mentions core.Page[core.Reference]
-	// previews reads and draws the previews of the Development and Blockers
-	// rows, or is nil without a service. devHov and depHov are the rows they
-	// follow, which the last row with something to preview stays.
-	previews       *itempreview.Drawer
+	// pager shows the preview of the hovered row of the Involved, Development
+	// and Blockers panes, or is nil without a service. devHov and depHov are the
+	// rows it follows, which the last row with something to preview stays.
+	store          *itempreview.Store
+	pager          *itempreview.Pager
 	devHov, depHov dev.Item
+	// text is what the pager shows in place of an item, under textName.
+	textName, text string
 }
 
 // linksMsg is what a read of the references of the issue brought.
@@ -116,8 +123,9 @@ func (m *detailModal) refreshSide() {
 	m.refreshInvolved()
 	p.devSt = dev.NewStyles(m.theme, m.icons)
 	p.dev.SetStyles(p.devSt)
-	if p.previews != nil {
-		p.previews.Retry()
+	if p.pager != nil {
+		p.pager.SetStyles(m.theme, m.icons)
+		p.pager.Retry()
 	}
 	if m.refSvc != nil {
 		if pg, ok := m.refSvc.CachedMentions(m.mentionsQuery(false)); ok {

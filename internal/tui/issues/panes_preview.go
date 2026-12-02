@@ -28,8 +28,8 @@ type PreviewService = itempreview.PreviewService
 
 // WithPreviews reads the previews of the Development and Blockers rows from
 // svc. Without it those panes have none.
-func WithPreviews(svc PreviewService) Option {
-	return func(s *Section) { s.previews = svc }
+func WithPreviews(svc PreviewService, opts ...itempreview.Option) Option {
+	return func(s *Section) { s.previews, s.previewOpts = svc, opts }
 }
 
 // paneSlots has one entry per pane, in the order of the panes. Description and
@@ -77,10 +77,25 @@ func (m *detailModal) involvedInfo(b panes.Box) []string {
 // involvedPreview is the preview of the hovered Involved row: a group's
 // members, or a person's roles over what they wrote in the conversation.
 func (m *detailModal) involvedPreview(b panes.Box) string {
-	if m.side == nil {
+	if m.side == nil || m.side.pager == nil {
 		return m.theme.Muted.Render("no preview")
 	}
-	id, width := m.slots.Hover(b.Pane).ID, b.Rect.Inner().W
+	id := m.slots.Hover(b.Pane).ID
+	return m.showText(b, "inv:"+id, m.involvedBody(id, b.Rect.Inner().W))
+}
+
+// showText draws text, under name, in the pager in place of an item.
+func (m *detailModal) showText(b panes.Box, name, text string) string {
+	p := m.side
+	if p.textName != name || p.text != text {
+		p.textName, p.text = name, text
+		p.pager.ShowText(name, text)
+	}
+	in := b.Rect.Inner()
+	return p.pager.Draw(in.W, in.H)
+}
+
+func (m *detailModal) involvedBody(id string, width int) string {
 	d := &m.peek
 	if d.set && d.ver == m.peekVer && d.width == width && d.id == id {
 		return d.body
@@ -148,14 +163,71 @@ func (m *detailModal) depsPreview(b panes.Box) string {
 
 func (m *detailModal) hoverPreview(b panes.Box, it dev.Item, tree bool) string {
 	p := m.side
-	if p == nil || p.previews == nil {
+	if p == nil || p.pager == nil {
 		return m.theme.Muted.Render("no preview")
 	}
-	o := itempreview.Options{Repo: m.repo, Styles: p.devSt, Now: m.now(), Width: b.Rect.Inner().W}
-	return p.previews.View(itempreview.Row{
-		Key: m.slots.Hover(b.Pane).ID, Item: it, Refs: p.dev.Group(it.Group),
-		Loaded: !tree || p.dev.Loaded(), Stamp: p.dev.Version(),
-	}, o)
+	id := m.slots.Hover(b.Pane).ID
+	o := m.previewOptions(b)
+	switch {
+	case id == "":
+		if tree && !p.dev.Loaded() {
+			return m.showText(b, "loading", itempreview.Loading(o))
+		}
+		return m.showText(b, "nothing", itempreview.Nothing(o))
+	case it.Kind == dev.Header:
+		return m.showText(b, id, itempreview.HeaderPreview(p.dev.Group(it.Group), o))
+	}
+	if _, ok := itempreview.TargetOf(it); !ok {
+		return m.showText(b, "nothing", itempreview.Nothing(o))
+	}
+	in := b.Rect.Inner()
+	return p.pager.Draw(in.W, in.H)
+}
+
+func (m *detailModal) previewOptions(b panes.Box) itempreview.Options {
+	return itempreview.Options{Repo: m.repo, Styles: m.side.devSt, Now: m.now(), Width: b.Rect.Inner().W}
+}
+
+// updatePreview takes what the reads of the previews bring.
+func (m *detailModal) updatePreview(msg tea.Msg) (tea.Cmd, bool) {
+	p := m.side
+	if p == nil || p.pager == nil {
+		return nil, false
+	}
+	switch {
+	case p.store.Handles(msg):
+		return tea.Batch(p.store.Update(msg), p.pager.Sync()), true
+	case p.pager.Handles(msg):
+		return p.pager.Update(msg), true
+	}
+	return nil, false
+}
+
+// previewPager is the pager of the preview of the focused pane, when it has
+// one beside its list.
+func (m *detailModal) previewPager(l panes.Layout) (*itempreview.Pager, bool) {
+	if m.side == nil || m.side.pager == nil || m.slots == nil {
+		return nil, false
+	}
+	p := m.ctl.Nav.Focus()
+	if _, ok := l.Box(p, panes.Preview); !ok || m.slots.Slot(p).Preview == nil {
+		return nil, false
+	}
+	return m.side.pager, true
+}
+
+// pressPreview gives msg to the pager of the focused preview, which takes its
+// own keys before the host's.
+func (m *detailModal) pressPreview(l panes.Layout, msg tea.KeyPressMsg) (tea.Cmd, bool) {
+	pg, ok := m.previewPager(l)
+	if !ok || !m.ctl.Nav.InPreview(l) {
+		return nil, false
+	}
+	if !pg.Capturing() && !pg.Wants(msg) {
+		return nil, false
+	}
+	pg.Focus(true)
+	return pg.Press(msg), true
 }
 
 // follow moves the previews to the rows the lists have under their cursors, and
@@ -167,7 +239,7 @@ func (m *detailModal) follow() tea.Cmd {
 	}
 	m.slots.Follow(m)
 	p := m.side
-	if p == nil || p.previews == nil {
+	if p == nil || p.pager == nil {
 		return nil
 	}
 	f := m.ctl.Nav.Focus()
@@ -188,7 +260,15 @@ func (m *detailModal) follow() tea.Cmd {
 	if _, ok := l.Box(f, panes.Preview); !ok {
 		return nil
 	}
-	return p.previews.Show(it)
+	t, ok := itempreview.TargetOf(it)
+	if !ok {
+		return nil
+	}
+	ref := it.Ref
+	ref.Target = t
+	p.store.Seed(core.ItemFromReference(ref))
+	in, _ := l.Box(f, panes.Preview)
+	return p.pager.Show(t, m.previewOptions(in))
 }
 
 // resetPreviews scrolls the previews back to their tops.

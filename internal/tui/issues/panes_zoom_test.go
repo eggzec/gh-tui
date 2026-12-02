@@ -11,8 +11,8 @@ import (
 	"github.com/charmbracelet/x/exp/golden"
 
 	"github.com/eggzec/gh-tui/internal/core"
-	"github.com/eggzec/gh-tui/internal/tui/prpanes/slots"
 	"github.com/eggzec/gh-tui/pkg/bubbles/keymap"
+	"github.com/eggzec/gh-tui/pkg/bubbles/pager"
 	"github.com/eggzec/gh-tui/pkg/bubbles/panes"
 )
 
@@ -91,24 +91,17 @@ func TestZoomedSplitPaneDrawnOnce(t *testing.T) {
 
 func TestPreviewFocusDropsOnResize(t *testing.T) {
 	t.Parallel()
-	m := openDev(t, 110, true)
-	step := func() { m.ctl.Nav.Step(m.paneLayout(), 1) }
-	step()
+	_, m := longPreview(t)
+	m.ctl.Nav.Step(m.paneLayout(), 1)
 	if !m.ctl.Nav.InPreview(m.paneLayout()) {
 		t.Fatal("the step didn't reach the preview at 110")
 	}
-	id := m.slots.Hover(paneInvolved).ID
-	if id == "" {
-		t.Fatal("no Involved row hovered")
-	}
-	m.slots.Previews().Set(slots.Key{Pane: paneInvolved, ID: id}, 5)
-	if m.slots.Offset(paneInvolved) != 5 {
+	m.View()
+	m.side.pager.SetPosition(pager.Position{Top: 5})
+	if previewTop(m) != 5 {
 		t.Fatal("the offset didn't take")
 	}
 	m.SetSize(90, 30)
-	if m.slots.Offset(paneInvolved) != 0 {
-		t.Error("the offset stayed after the preview went")
-	}
 	if m.ctl.Nav.Sub(4) != panes.List {
 		t.Error("the focus stayed in the preview after the width fell under 100")
 	}
@@ -167,45 +160,45 @@ func TestPreviewScrolls(t *testing.T) {
 	}
 	cur := m.side.inv.View()
 	press(t, h, "j")
-	if m.slots.Offset(paneInvolved) != 1 {
-		t.Errorf("j moved the preview to %d, want 1", m.slots.Offset(paneInvolved))
+	if previewTop(m) != 1 {
+		t.Errorf("j moved the preview to %d, want 1", previewTop(m))
 	}
 	press(t, h, "G")
 	if !strings.Contains(plain(), "Early 39.") {
 		t.Errorf("G doesn't show the last comment:\n%s", plain())
 	}
-	end := m.slots.Offset(paneInvolved)
+	end := previewTop(m)
 	press(t, h, "j")
-	if m.slots.Offset(paneInvolved) != end {
-		t.Errorf("j past the end moved to %d, was %d", m.slots.Offset(paneInvolved), end)
+	if previewTop(m) != end {
+		t.Errorf("j past the end moved to %d, was %d", previewTop(m), end)
 	}
 	press(t, h, "home")
-	if m.slots.Offset(paneInvolved) != 0 {
-		t.Errorf("home left the preview at %d", m.slots.Offset(paneInvolved))
+	if previewTop(m) != 0 {
+		t.Errorf("home left the preview at %d", previewTop(m))
 	}
 	press(t, h, "ctrl+d")
-	if m.slots.Offset(paneInvolved) <= 1 {
-		t.Errorf("ctrl+d moved only %d", m.slots.Offset(paneInvolved))
+	if previewTop(m) <= 1 {
+		t.Errorf("ctrl+d moved only %d", previewTop(m))
 	}
 	if m.side.inv.View() != cur {
 		t.Error("the moves reached the Involved list")
 	}
 	// The offset survives a step back and a narrower, then wider window.
 	press(t, h, "G")
-	end = m.slots.Offset(paneInvolved)
+	end = previewTop(m)
 	m.SetSize(100, 30)
 	m.SetSize(110, 30)
 	assertFits(t, m.View(), 110, 30)
-	if m.slots.Offset(paneInvolved) == 0 || !strings.Contains(plain(), "Early 39.") {
-		t.Errorf("a resize lost the end of the preview (offset %d, was %d)", m.slots.Offset(paneInvolved), end)
+	if previewTop(m) == 0 || !strings.Contains(plain(), "Early 39.") {
+		t.Errorf("a resize lost the end of the preview (offset %d, was %d)", previewTop(m), end)
 	}
 	press(t, h, "shift+tab")
-	if m.slots.Offset(paneInvolved) == 0 {
+	if previewTop(m) == 0 {
 		t.Error("the step back reset the offset")
 	}
-	off := m.slots.Offset(paneInvolved)
+	off := previewTop(m)
 	press(t, h, "j")
-	if m.slots.Offset(paneInvolved) != off {
+	if previewTop(m) != off {
 		t.Error("j scrolled the preview from the list")
 	}
 }
@@ -239,7 +232,7 @@ func TestPreviewFocusHelpListsOnlyScrolling(t *testing.T) {
 			t.Errorf("the help lists %q while the preview has the focus", d)
 		}
 	}
-	for _, d := range []string{"up", "down", "first", "last", "close"} {
+	for _, d := range []string{"up", "down", "top", "bottom", "close"} {
 		if !got[d] {
 			t.Errorf("the help lacks %q in the preview: %v", d, got)
 		}
@@ -268,18 +261,18 @@ func TestPreviewScrollsWithTheTopChord(t *testing.T) {
 	h, m := longPreview(t)
 	press(t, h, "tab")
 	press(t, h, "G")
-	if m.slots.Offset(paneInvolved) == 0 {
+	if previewTop(m) == 0 {
 		t.Fatal("G didn't scroll")
 	}
 	// The root turns the chord "g g" into the press of its action before the
 	// modal sees it.
-	acts := keymap.Actions(m.keys.panes.scroll.Home)
+	acts := keymap.Actions(m.side.pager.Pager().KeyMap().Home)
 	if len(acts) == 0 {
 		t.Fatal("the top move has no action")
 	}
 	run(t, h, h.Update(keymap.ActionPress(acts[0])))
-	if m.slots.Offset(paneInvolved) != 0 {
-		t.Errorf("the top chord left the preview at %d", m.slots.Offset(paneInvolved))
+	if previewTop(m) != 0 {
+		t.Errorf("the top chord left the preview at %d", previewTop(m))
 	}
 }
 
@@ -384,9 +377,9 @@ func TestPreviewDrawsChangePastViewport(t *testing.T) {
 		t.Fatal("the zoomed Involved pane has no preview")
 	}
 	hoverPerson(t, h, m, "ann")
-	body := m.involvedPreview(b)
-	if !strings.Contains(ansi.Strip(body), "Added below the fold.") {
-		t.Errorf("the preview lacks the new comment:\n%s", ansi.Strip(body))
+	m.involvedPreview(b)
+	if !strings.Contains(ansi.Strip(m.side.text), "Added below the fold.") {
+		t.Errorf("the preview lacks the new comment:\n%s", ansi.Strip(m.side.text))
 	}
 }
 
@@ -439,11 +432,6 @@ func TestInvolvedPreviewFollowsThePerson(t *testing.T) {
 	if m.slots.Hover(paneInvolved).ID == annID {
 		t.Error("the hovered id didn't change with the row")
 	}
-	// Each row keeps its own scroll offset.
-	m.slots.Previews().Set(slots.Key{Pane: paneInvolved, ID: annID}, 3)
-	if got := m.slots.Previews().Get(slots.Key{Pane: paneInvolved, ID: m.slots.Hover(paneInvolved).ID}); got != 0 || !m.slots.Previews().Has(slots.Key{Pane: paneInvolved, ID: annID}) {
-		t.Errorf("bob's offset = %d, want 0", got)
-	}
 }
 
 func TestInvolvedFrameShowsTheRoles(t *testing.T) {
@@ -485,7 +473,8 @@ func TestInvolvedPreviewEmptyAndNarrow(t *testing.T) {
 	hoverPerson(t, h, m, "ann")
 	narrow := b
 	narrow.Rect.W = 10
-	if got := ansi.Strip(m.involvedPreview(narrow)); !strings.Contains(got, "too narrow") || strings.Contains(got, "no comments") {
+	m.involvedPreview(narrow)
+	if got := ansi.Strip(m.side.text); !strings.Contains(got, "too narrow") || strings.Contains(got, "no comments") {
 		t.Errorf("a narrow preview says:\n%s", got)
 	}
 	// The author wrote nothing in the conversation.

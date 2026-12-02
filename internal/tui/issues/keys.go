@@ -288,8 +288,11 @@ func (m *detailModal) KeyLayers() []keyhelp.Layer {
 	// The conversation is the one pane of the modal. Its actions that the
 	// config has no key for here, such as marking a row, are left out.
 	tree := keyhelp.FromHelp("", m.keys.tree, false)
+	if pg, ok := m.previewPager(l); ok && inPreview {
+		// The preview takes the keys of the pager: moves, find and filter.
+		return []keyhelp.Layer{ui.MergeLayers(ctxModal, own), ui.PagerLayer(ctxPreview, pg.Pager())}
+	}
 	if inPreview {
-		// The preview is read-only: only the moves, which scroll it, work there.
 		tree = keyhelp.FromHelp("", m.keys.panes.scroll, false)
 	}
 	tree.Bindings = slices.DeleteFunc(tree.Bindings, func(b key.Binding) bool {

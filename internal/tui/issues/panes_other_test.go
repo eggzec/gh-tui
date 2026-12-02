@@ -5,13 +5,12 @@ import (
 	"testing"
 
 	"github.com/eggzec/gh-tui/internal/core"
-	"github.com/eggzec/gh-tui/internal/tui/prpanes/slots"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 )
 
 // blockersTop is how far the preview of the hovered Blockers row is scrolled.
 func blockersTop(m *detailModal) int {
-	return m.slots.Previews().Get(slots.Key{Pane: paneBlockers, ID: m.slots.Hover(paneBlockers).ID})
+	return previewTop(m)
 }
 
 // openedTwoBlockers is openedBlockers for an issue with two blockers, so the
@@ -112,3 +111,6 @@ func TestZoomUnzoomsFromEitherSide(t *testing.T) {
 		}
 	}
 }
+
+// previewTop is how far the pager of the preview is scrolled.
+func previewTop(m *detailModal) int { return m.side.pager.Position().Top }

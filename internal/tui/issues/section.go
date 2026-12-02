@@ -14,6 +14,7 @@ import (
 	"github.com/eggzec/gh-tui/internal/core"
 	issuesvc "github.com/eggzec/gh-tui/internal/service/issues"
 	"github.com/eggzec/gh-tui/internal/tui/details"
+	"github.com/eggzec/gh-tui/internal/tui/itempreview"
 	"github.com/eggzec/gh-tui/internal/tui/prpanes/conv"
 	"github.com/eggzec/gh-tui/internal/tui/refs"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
@@ -36,7 +37,8 @@ type Section struct {
 	refsOpts []refs.Option
 	// previews reads what the Development and Blockers panes preview. Without
 	// it they have no preview.
-	previews PreviewService
+	previews    PreviewService
+	previewOpts []itempreview.Option
 
 	repo    core.RepoRef
 	hasRepo bool
