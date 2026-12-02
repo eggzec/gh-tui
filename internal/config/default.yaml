@@ -1306,8 +1306,13 @@ keys:
     # Pick the reactions you give to the comment under the cursor.
     react: [R]
   # The modal of a pull request: the preview beside the list of a zoomed
-  # Development, Blockers or Involved pane. It only scrolls.
+  # Development, Blockers or Involved pane. It scrolls, and finds and filters
+  # its text like a pager.
   pull_preview:
+    find: [/]
+    quick_filter: ["&"]
+    next_match: [n]
+    prev_match: [N]
     up: [up, k]
     down: [down, j]
     page_up: [ctrl+b, pgup]

@@ -203,9 +203,12 @@ func (s *Section) openDetail(repo core.RepoRef, number int, it *core.Issue, show
 	m.voice.Icons = &m.icons
 	m.ctl.Nav.SetFocus(paneConversation)
 	m.side, m.refSvc = newSide(s.rawKeys), s.refs
+	popts := append([]itempreview.Option{itempreview.WithContext(ctx)}, s.previewOpts...)
 	if s.previews != nil {
-		m.side.previews = itempreview.NewDrawer(itempreview.New(itempreview.WithReader(itempreview.ServiceReader(s.previews)), itempreview.WithContext(ctx)))
+		popts = append(popts, itempreview.WithReader(itempreview.ServiceReader(s.previews)))
 	}
+	m.side.store = itempreview.New(popts...)
+	m.side.pager = itempreview.NewPager(m.side.store, s.rawKeys, ctxPreview, itempreview.WithStyles(s.theme, s.icons))
 	m.slots = slots.New(paneSlots[:], func(title string, b panes.Box) []string {
 		return titleForms(title, b, m.icons.Ellipsis)
 	})
@@ -437,8 +440,8 @@ func (m *detailModal) View() string {
 // Update implements ui.Modal. After the modal closed, it ignores what
 // arrives late.
 func (m *detailModal) Update(msg tea.Msg) tea.Cmd {
-	if m.side != nil && m.side.previews != nil && m.side.previews.Handles(msg) {
-		return m.side.previews.Update(msg)
+	if cmd, ok := m.updatePreview(msg); ok {
+		return cmd
 	}
 	cmd := tea.Batch(m.update(msg), m.follow())
 	if m.pagesRead.Load() != m.pages {
@@ -626,6 +629,9 @@ func (m *detailModal) press(msg tea.KeyPressMsg) tea.Cmd {
 		return m.refs.Update(msg)
 	}
 	k := m.keys
+	if pg, ok := m.previewPager(m.paneLayout()); ok && pg.Capturing() {
+		return pg.Press(msg)
+	}
 	if m.pressPane(msg) {
 		return nil
 	}
@@ -665,14 +671,8 @@ func (m *detailModal) press(msg tea.KeyPressMsg) tea.Cmd {
 	if m.ctl.Nav.InPreview(l) {
 		// The preview is read-only: the moves scroll it and no key reaches the
 		// list beside it.
-		p := m.ctl.Nav.Focus()
-		if cmd, ok := m.slots.PressPreview(m, p, msg); ok {
-			return cmd
-		}
-		if b, ok := l.Box(p, panes.Preview); ok {
-			m.slots.Scroll(m, p, b, m.keys.panes.scroll, msg)
-		}
-		return nil
+		cmd, _ := m.pressPreview(l, msg)
+		return cmd
 	}
 	if cmd, ok := m.pressSide(msg); ok {
 		return cmd
