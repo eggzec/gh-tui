@@ -7,13 +7,23 @@
         "url": "https://github.com/eggzec/gh-tui/pull/20",
         "repository": {"name": "gh-tui", "owner": {"login": "eggzec"}},
         "author": {"login": "octocat"},
+        "updatedAt": "2026-09-05T09:15:00Z",
         "headRefName": "fix/refresh",
+        "headRefOid": "0123456789abcdef0123456789abcdef01234567",
         "baseRefName": "main",
         "additions": 40,
         "deletions": 3,
         "changedFiles": 5,
         "reviewDecision": "CHANGES_REQUESTED",
         "body": "Refreshes the token\nbefore it expires.",
+        "assignees": {"nodes": [{"login": "carol"}]},
+        "comments": {
+          "totalCount": 7,
+          "nodes": [
+            {"author": {"login": "alice"}, "body": "Looks good.", "createdAt": "2026-09-04T10:00:00Z"},
+            {"author": null, "body": "From a deleted account.", "createdAt": "2026-09-05T10:00:00Z"}
+          ]
+        },
         "labels": {"nodes": [{"name": "bug", "color": "d73a4a"}]},
         "latestOpinionatedReviews": {
           "nodes": [

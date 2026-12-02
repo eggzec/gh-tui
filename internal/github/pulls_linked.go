@@ -21,6 +21,8 @@ const (
 	linkedLabelsFirst   = 20
 	linkedCommentsLast  = 3
 	linkedReviewsFirst  = 10
+
+	linkedAssigneesFirst = 10
 )
 
 // linkedIssueFragment and linkedPullFragment select what names an issue or a
@@ -62,13 +64,15 @@ var issuePreviewQuery = fmt.Sprintf(`query IssuePreview($owner: String!, $name: 
       ...linkedIssue
       author { login }
       createdAt
+      updatedAt
       body
+      assignees(first: %d) { nodes { login } }
       labels(first: %d) { nodes { name color } }
       blockedBy(first: %d) { totalCount nodes { ...linkedIssue } }
       comments(last: %d) { totalCount nodes { author { login } body createdAt } }
     }
   }
-}`, linkedLabelsFirst, linkedBlockersFirst, linkedCommentsLast) + linkedIssueFragment
+}`, linkedAssigneesFirst, linkedLabelsFirst, linkedBlockersFirst, linkedCommentsLast) + linkedIssueFragment
 
 // pullPreviewQuery reads the short preview of a pull request, with the
 // counts of the checks of its head commit.
@@ -78,13 +82,17 @@ var pullPreviewQuery = fmt.Sprintf(`query PullPreview($owner: String!, $name: St
     pullRequest(number: $number) {
       ...linkedPull
       author { login }
+      updatedAt
       headRefName
+      headRefOid
       baseRefName
       additions
       deletions
       changedFiles
       reviewDecision
       body
+      assignees(first: %d) { nodes { login } }
+      comments(last: %d) { totalCount nodes { author { login } body createdAt } }
       labels(first: %d) { nodes { name color } }
       latestOpinionatedReviews(first: %d) { nodes { author { login } state } }
       statusCheckRollup {
@@ -97,7 +105,7 @@ var pullPreviewQuery = fmt.Sprintf(`query PullPreview($owner: String!, $name: St
       }
     }
   }
-}`, linkedLabelsFirst, linkedReviewsFirst) + linkedPullFragment
+}`, linkedAssigneesFirst, linkedCommentsLast, linkedLabelsFirst, linkedReviewsFirst) + linkedPullFragment
 
 // linkedNode is an issue or a pull request as the linked fragments read it.
 type linkedNode struct {
@@ -261,22 +269,57 @@ type linkedLabels struct {
 	Nodes []label `json:"nodes"`
 }
 
+// linkedAssignees are the assignees of a preview.
+type linkedAssignees struct {
+	Nodes []struct {
+		Login string `json:"login"`
+	} `json:"nodes"`
+}
+
+func (a linkedAssignees) logins() []string {
+	out := make([]string, 0, len(a.Nodes))
+	for _, n := range a.Nodes {
+		out = append(out, n.Login)
+	}
+	return out
+}
+
+// linkedComments are the last comments of a preview.
+type linkedComments struct {
+	TotalCount int `json:"totalCount"`
+	Nodes      []*struct {
+		Author    *actor    `json:"author"`
+		Body      string    `json:"body"`
+		CreatedAt time.Time `json:"createdAt"`
+	} `json:"nodes"`
+}
+
+func (c linkedComments) core() []core.PreviewComment {
+	var out []core.PreviewComment
+	for _, cm := range c.Nodes {
+		if cm == nil {
+			continue
+		}
+		pc := core.PreviewComment{Body: cm.Body, CreatedAt: cm.CreatedAt}
+		if cm.Author != nil {
+			pc.Author = cm.Author.Login
+		}
+		out = append(out, pc)
+	}
+	return out
+}
+
 // issuePreviewNode is the issue of issuePreviewQuery.
 type issuePreviewNode struct {
 	linkedNode
-	Author    *actor       `json:"author"`
-	CreatedAt time.Time    `json:"createdAt"`
-	Body      string       `json:"body"`
-	Labels    linkedLabels `json:"labels"`
-	BlockedBy linkedList   `json:"blockedBy"`
-	Comments  struct {
-		TotalCount int `json:"totalCount"`
-		Nodes      []*struct {
-			Author    *actor    `json:"author"`
-			Body      string    `json:"body"`
-			CreatedAt time.Time `json:"createdAt"`
-		} `json:"nodes"`
-	} `json:"comments"`
+	Author    *actor          `json:"author"`
+	CreatedAt time.Time       `json:"createdAt"`
+	UpdatedAt time.Time       `json:"updatedAt"`
+	Body      string          `json:"body"`
+	Assignees linkedAssignees `json:"assignees"`
+	Labels    linkedLabels    `json:"labels"`
+	BlockedBy linkedList      `json:"blockedBy"`
+	Comments  linkedComments  `json:"comments"`
 }
 
 // IssuePreview reads the short preview of issue number of repo. A blocker
@@ -301,8 +344,10 @@ func (c *Client) IssuePreview(ctx context.Context, repo core.RepoRef, number int
 		return core.IssuePreview{}, core.ErrNotFound
 	}
 	out := core.IssuePreview{
-		Reference: i.core(core.KindIssue), CreatedAt: i.CreatedAt, Body: i.Body,
+		Reference: i.core(core.KindIssue), CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, Body: i.Body,
 		Labels:            convert(i.Labels.Nodes, label.core),
+		Assignees:         i.Assignees.logins(),
+		Comments:          i.Comments.core(),
 		BlockersSupported: c.blockersSupported(ctx, issuePreviewQuery),
 		CommentsTotal:     i.Comments.TotalCount,
 	}
@@ -312,31 +357,25 @@ func (c *Client) IssuePreview(ctx context.Context, repo core.RepoRef, number int
 	if out.BlockersSupported {
 		out.Blockers, out.BlockersTotal = i.BlockedBy.refs(core.KindIssue), i.BlockedBy.TotalCount
 	}
-	for _, cm := range i.Comments.Nodes {
-		if cm == nil {
-			continue
-		}
-		pc := core.PreviewComment{Body: cm.Body, CreatedAt: cm.CreatedAt}
-		if cm.Author != nil {
-			pc.Author = cm.Author.Login
-		}
-		out.Comments = append(out.Comments, pc)
-	}
 	return out, nil
 }
 
 // pullPreviewNode is the pull request of pullPreviewQuery.
 type pullPreviewNode struct {
 	linkedNode
-	Author         *actor       `json:"author"`
-	HeadRefName    string       `json:"headRefName"`
-	BaseRefName    string       `json:"baseRefName"`
-	Additions      int          `json:"additions"`
-	Deletions      int          `json:"deletions"`
-	ChangedFiles   int          `json:"changedFiles"`
-	ReviewDecision string       `json:"reviewDecision"`
-	Body           string       `json:"body"`
-	Labels         linkedLabels `json:"labels"`
+	Author         *actor          `json:"author"`
+	UpdatedAt      time.Time       `json:"updatedAt"`
+	HeadRefName    string          `json:"headRefName"`
+	HeadRefOid     string          `json:"headRefOid"`
+	BaseRefName    string          `json:"baseRefName"`
+	Additions      int             `json:"additions"`
+	Deletions      int             `json:"deletions"`
+	ChangedFiles   int             `json:"changedFiles"`
+	ReviewDecision string          `json:"reviewDecision"`
+	Body           string          `json:"body"`
+	Assignees      linkedAssignees `json:"assignees"`
+	Comments       linkedComments  `json:"comments"`
+	Labels         linkedLabels    `json:"labels"`
 	Reviews        struct {
 		Nodes []*struct {
 			Author *actor `json:"author"`
@@ -375,6 +414,8 @@ func (c *Client) PullPreview(ctx context.Context, repo core.RepoRef, number int)
 		Additions: p.Additions, Deletions: p.Deletions, ChangedFiles: p.ChangedFiles,
 		ReviewDecision: core.ReviewDecision(strings.ToLower(p.ReviewDecision)),
 		Labels:         convert(p.Labels.Nodes, label.core), Body: p.Body,
+		UpdatedAt: p.UpdatedAt, HeadSHA: p.HeadRefOid, Assignees: p.Assignees.logins(),
+		Comments: p.Comments.core(), CommentsTotal: p.Comments.TotalCount,
 	}
 	if p.Author != nil {
 		out.Author = p.Author.Login

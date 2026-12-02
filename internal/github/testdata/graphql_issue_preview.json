@@ -8,7 +8,9 @@
         "repository": {"name": "gh-tui", "owner": {"login": "eggzec"}},
         "author": {"login": "octocat"},
         "createdAt": "2026-09-01T10:00:00Z",
+        "updatedAt": "2026-09-04T08:30:00Z",
         "body": "The token is not refreshed.",
+        "assignees": {"nodes": [{"login": "alice"}, {"login": "bob"}]},
         "labels": {"nodes": [{"name": "bug", "color": "d73a4a"}]},
         "blockedBy": {
           "totalCount": 4,
