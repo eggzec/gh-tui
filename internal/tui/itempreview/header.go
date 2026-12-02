@@ -1,5 +1,6 @@
-// Package itempreview draws and reads the previews of the issues and pull
-// requests that the Development and Blockers rows name.
+// Package itempreview reads the previews of the issues and pull requests that
+// the Development and Blockers rows name, keeps them by identity, and draws
+// them as the sections of a pager.
 package itempreview
 
 import (
@@ -17,15 +18,7 @@ import (
 	"github.com/eggzec/gh-tui/pkg/termtext"
 )
 
-const (
-	// pullBodyLines is how much of the body of a pull request its preview
-	// shows, and commentBodyLines how much of each comment of an issue.
-	pullBodyLines    = 6
-	commentBodyLines = 6
-	// shownComments is how many comments of an issue its preview shows.
-	shownComments = 3
-	tabWidth      = 4
-)
+const tabWidth = 4
 
 // Options say how a preview is drawn.
 type Options struct {
@@ -73,27 +66,6 @@ func HeaderPreview(refs []core.Reference, o Options) string {
 	return strings.Join(lines, "\n")
 }
 
-// IssuePreview is the preview of an issue, or of one that blocks another.
-func IssuePreview(p core.IssuePreview, o Options) string {
-	st := o.Styles
-	out := issueHeader(p, o)
-	if body := wrapText(p.Body, o.Width); len(body) > 0 {
-		out = append(out, "")
-		out = append(out, body...)
-	}
-	out = append(out, "", st.Dim(strings.Repeat(st.Glyphs.Rule, max(o.Width, 0))),
-		st.Bold(plural(p.CommentsTotal, "comment")))
-	comments := p.Comments
-	if len(comments) > shownComments {
-		comments = comments[len(comments)-shownComments:]
-	}
-	for _, c := range comments {
-		out = append(out, "", commentHead(c.Author, c.CreatedAt, o))
-		out = append(out, cut(st, wrapText(c.Body, o.Width), commentBodyLines)...)
-	}
-	return strings.Join(out, "\n")
-}
-
 // commentHead is the dim line over a comment: who wrote it, and when.
 func commentHead(author string, at time.Time, o Options) string {
 	st := o.Styles
@@ -129,17 +101,6 @@ func issueHeader(p core.IssuePreview, o Options) []string {
 		}
 	}
 	return out
-}
-
-// PullPreview is the preview of a linked pull request.
-func PullPreview(p core.PullPreview, o Options) string {
-	st := o.Styles
-	out := pullHeader(p, o)
-	if body := wrapText(p.Body, o.Width); len(body) > 0 {
-		out = append(out, st.Dim(strings.Repeat(st.Glyphs.Rule, max(o.Width, 0))))
-		out = append(out, cut(st, body, pullBodyLines)...)
-	}
-	return strings.Join(out, "\n")
 }
 
 // pullHeader is the lines of a pull request's preview above its body: the
@@ -249,15 +210,6 @@ func wrapText(text string, width int) []string {
 		out = out[:len(out)-1]
 	}
 	return out
-}
-
-// cut keeps the first n lines, and ends them with a dim ellipsis when there
-// were more.
-func cut(s dev.Styles, lines []string, n int) []string {
-	if len(lines) <= n {
-		return lines
-	}
-	return append(append([]string(nil), lines[:n]...), s.Dim(s.Glyphs.Ellipsis))
 }
 
 // titleLines is title wrapped and in bold, with state dim at the right of its

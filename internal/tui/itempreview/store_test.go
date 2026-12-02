@@ -14,6 +14,10 @@ import (
 	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 )
 
+func previewOpts(set string) Options {
+	return Options{Repo: self, Styles: opts(set).Styles, Now: time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC), Width: 50}
+}
+
 func TestHeaderPreviewPerGroup(t *testing.T) {
 	bad := issue(self, 9, "unreadable", core.StateOpen)
 	bad.Problem = "gone"
@@ -273,33 +277,18 @@ func TestAutoFetchOff(t *testing.T) {
 	}
 }
 
-func TestDrawerRows(t *testing.T) {
-	o := previewOpts("unicode")
-	f := &fakeReader{}
-	d := NewDrawer(New(WithReader(f)))
+func TestRowTarget(t *testing.T) {
 	it := dev.Item{Kind: dev.Issue, Ref: issue(self, 1, "x", core.StateOpen)}
-	cmd := d.Show(it)
-	if cmd == nil {
-		t.Fatal("no read for an uncached preview")
+	if tg, needs, ok := rowTarget(it); !ok || tg.Kind != core.KindIssue || needs != issueFields {
+		t.Errorf("issue row = %v %v %v", tg, needs, ok)
 	}
-	if d.Show(it) != nil {
-		t.Error("a read already out was asked for again")
-	}
-	if got := ansi.Strip(d.View(Row{Key: "a", Item: it}, o)); !strings.Contains(got, "loading") {
-		t.Errorf("view before the read = %q", got)
-	}
-	d.Update(cmd())
-	if got := ansi.Strip(d.View(Row{Key: "a", Item: it}, o)); !strings.Contains(got, "read") {
-		t.Errorf("view after the read = %q", got)
-	}
-	for _, k := range []dev.Kind{dev.More, dev.None} {
-		if got := ansi.Strip(d.View(Row{Key: "m", Item: dev.Item{Kind: k}}, o)); strings.Contains(got, "loading") {
-			t.Errorf("a row of kind %v shows %q", k, got)
+	for _, k := range []dev.Kind{dev.More, dev.None, dev.Header} {
+		if _, _, ok := rowTarget(dev.Item{Kind: k}); ok {
+			t.Errorf("a row of kind %v has a preview", k)
 		}
 	}
-	skip := it
-	skip.Ref.Problem = "gone"
-	if NewDrawer(New(WithReader(f))).Show(skip) != nil {
-		t.Error("an item with a problem was read")
+	it.Ref.Problem = "gone"
+	if _, _, ok := rowTarget(it); ok {
+		t.Error("an item with a problem has a preview")
 	}
 }
