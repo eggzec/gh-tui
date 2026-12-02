@@ -106,8 +106,9 @@ func TestDiffFullFileSurvivesAStepToAnotherFile(t *testing.T) {
 	}}
 	h, o := fullPanes(t, blobs, "a.go")
 	press(t, h, "x")
-	press(t, h, "J")
+	// a.go is the last file of the tree, so go back first.
 	press(t, h, "K")
+	press(t, h, "J")
 	if got := o.Title(); !strings.Contains(got, "full file [x]") {
 		t.Errorf("title %q after coming back to the file, want full file", got)
 	}

@@ -3,7 +3,6 @@ package pulls
 import (
 	"context"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/eggzec/gh-tui/internal/core"
@@ -42,10 +41,11 @@ func keptDiffSource(fs []core.CommitFile) *diffSource {
 	return s
 }
 
-// keep stores fs, sorted by path, which is the order the diff shows them in.
+// keep stores fs in the order of the tree of the files, which is the order the
+// diff shows them in.
 func (s *diffSource) keep(fs []core.CommitFile) {
 	fs = slices.Clone(fs)
-	slices.SortStableFunc(fs, func(a, b core.CommitFile) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortStableFunc(fs, func(a, b core.CommitFile) int { return diffview.Compare(a.Path, b.Path) })
 	order := diffview.Order(fs)
 	s.mu.Lock()
 	defer s.mu.Unlock()

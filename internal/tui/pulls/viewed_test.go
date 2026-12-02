@@ -40,32 +40,32 @@ func viewedPanes(t *testing.T, path string, setup func(*fakeService)) (*host, *p
 
 func TestViewedMarksOnGitHubFoldsAndMovesOn(t *testing.T) {
 	t.Parallel()
-	h, m, o, svc := viewedPanes(t, "a.go", nil)
+	h, m, o, svc := viewedPanes(t, "docs/c.md", nil)
 	press(t, h, "a")
 	press(t, h, "v")
-	if got := svc.sets(); !slices.Equal(got, []string{"a.go=true"}) {
-		t.Errorf("marks sent = %v, want a.go marked", got)
+	if got := svc.sets(); !slices.Equal(got, []string{"docs/c.md=true"}) {
+		t.Errorf("marks sent = %v, want docs/c.md marked", got)
 	}
-	if !o.d.Collapsed("a.go") {
+	if !o.d.Collapsed("docs/c.md") {
 		t.Error("the file viewed is not folded")
 	}
-	if f, _ := o.d.CurrentFile(); f.Path != "docs/c.md" || m.found != "docs/c.md" {
-		t.Errorf("v left the diff on %q, tree on %q, want docs/c.md", f.Path, m.found)
+	if f, _ := o.d.CurrentFile(); f.Path != "internal/b.go" || m.found != "internal/b.go" {
+		t.Errorf("v left the diff on %q, tree on %q, want internal/b.go", f.Path, m.found)
 	}
-	if o.viewingOf("a.go") != viewedFile || o.viewMark(diffFile("a.go")) == "" {
+	if o.viewingOf("docs/c.md") != viewedFile || o.viewMark(diffFile("docs/c.md")) == "" {
 		t.Error("the file viewed shows no mark")
 	}
 }
 
 func TestViewedInTheDiffOfAFileMovesToTheNextUnviewed(t *testing.T) {
 	t.Parallel()
-	h, _, o, svc := viewedPanes(t, "a.go", func(svc *fakeService) { svc.holding(core.Viewed, "docs/c.md") })
+	h, _, o, svc := viewedPanes(t, "docs/c.md", func(svc *fakeService) { svc.holding(core.Viewed, "internal/b.go") })
 	press(t, h, "v")
-	if o.path != "internal/b.go" {
-		t.Errorf("path %q after v, want the next file not viewed, internal/b.go", o.path)
+	if o.path != "a.go" {
+		t.Errorf("path %q after v, want the next file not viewed, a.go", o.path)
 	}
-	if got := svc.sets(); !slices.Equal(got, []string{"a.go=true"}) {
-		t.Errorf("marks sent = %v, want a.go marked", got)
+	if got := svc.sets(); !slices.Equal(got, []string{"docs/c.md=true"}) {
+		t.Errorf("marks sent = %v, want docs/c.md marked", got)
 	}
 }
 

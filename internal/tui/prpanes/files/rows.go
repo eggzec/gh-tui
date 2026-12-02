@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/eggzec/gh-tui/internal/core"
+	"github.com/eggzec/gh-tui/internal/tui/prpanes/diffview"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 	"github.com/eggzec/gh-tui/pkg/bubbles/treeview"
 	"github.com/eggzec/gh-tui/pkg/termtext"
@@ -180,7 +181,7 @@ func (b *builder) files(d Data) []treeview.Node {
 // at depth.
 func (b *builder) fileTree(fs []core.CommitFile, depth int, v core.PullViewed) []treeview.Node {
 	fs = slices.Clone(fs)
-	slices.SortStableFunc(fs, func(x, y core.CommitFile) int { return strings.Compare(x.Path, y.Path) })
+	slices.SortStableFunc(fs, func(x, y core.CommitFile) int { return diffview.Compare(x.Path, y.Path) })
 	root := &dirNode{}
 	for _, f := range fs {
 		root.add(f)

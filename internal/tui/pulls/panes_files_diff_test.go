@@ -1,6 +1,7 @@
 package pulls
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -123,6 +124,35 @@ func TestFilesDiffNotBuiltBelowTheSplit(t *testing.T) {
 	press(t, h, "down")
 	if m.files.pv.on {
 		t.Error("a diff is built below 100 columns")
+	}
+}
+
+func TestFilesDiffNextFileFollowsTheTree(t *testing.T) {
+	t.Parallel()
+	fs := []core.CommitFile{{Path: "a.go"}, {Path: "dir/x.go"}, {Path: "b.go"}}
+	for i := range fs {
+		fs[i].Patch = "@@ -1,2 +1,3 @@\n keep\n-old " + fs[i].Path + "\n+new " + fs[i].Path + "\n"
+	}
+	h, m, _ := zoomedFiles(t, fs, nil)
+	if want := []string{"dir/x.go", "a.go", "b.go"}; !slices.Equal(m.files.pv.order, want) {
+		t.Fatalf("diff order = %q, want the tree's %q", m.files.pv.order, want)
+	}
+	// The diff opens on the first file of the tree; focus it and step with J and K.
+	if m.files.pv.path != "dir/x.go" {
+		t.Fatalf("the diff opens on %q, want dir/x.go", m.files.pv.path)
+	}
+	press(t, h, "tab")
+	for _, step := range []struct{ key, want string }{
+		{"J", "a.go"}, {"J", "b.go"}, {"K", "a.go"}, {"K", "dir/x.go"},
+	} {
+		press(t, h, step.key)
+		modalScreen(t, h)
+		if m.files.pv.path != step.want {
+			t.Fatalf("after %s the diff shows %q, want %q", step.key, m.files.pv.path, step.want)
+		}
+		if got, _ := m.hoveredFile(); got != step.want {
+			t.Fatalf("after %s the tree cursor is on %q, want %q", step.key, got, step.want)
+		}
 	}
 }
 

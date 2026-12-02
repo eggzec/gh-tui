@@ -90,22 +90,22 @@ func TestDiffEnterOnAFolderOrCommitDoesNotOpen(t *testing.T) {
 
 func TestDiffNextFileFollowsTheTree(t *testing.T) {
 	t.Parallel()
-	h, m, o := diffPanes(t, "a.go")
+	h, m, o := diffPanes(t, "docs/c.md")
 	press(t, h, "J")
-	if o.path != "docs/c.md" || m.found != "docs/c.md" {
-		t.Errorf("path %q found %q after J, want docs/c.md", o.path, m.found)
+	if o.path != "internal/b.go" || m.found != "internal/b.go" {
+		t.Errorf("path %q found %q after J, want internal/b.go", o.path, m.found)
 	}
-	if got := modalScreen(t, h); !strings.Contains(got, "new docs/c.md") {
-		t.Errorf("screen doesn't show docs/c.md:\n%s", got)
+	if got := modalScreen(t, h); !strings.Contains(got, "new internal/b.go") {
+		t.Errorf("screen doesn't show internal/b.go:\n%s", got)
 	}
 	press(t, h, "J")
 	press(t, h, "J")
-	if o.path != "internal/b.go" {
+	if o.path != "a.go" {
 		t.Errorf("path %q after J at the last file, want it unchanged", o.path)
 	}
 	press(t, h, "K")
-	if o.path != "docs/c.md" {
-		t.Errorf("path %q after K, want docs/c.md", o.path)
+	if o.path != "internal/b.go" {
+		t.Errorf("path %q after K, want internal/b.go", o.path)
 	}
 }
 

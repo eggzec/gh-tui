@@ -223,7 +223,8 @@ func TestStepInThreadDiffLeavesTheFilesPane(t *testing.T) {
 			before, found := m.files.rng, m.found
 			o, _ := enterThread(t, h, m, th, conv.KindThread)
 			seq := m.files.seq
-			drain(t, h, o.step(1))
+			// a.go is the last file of the tree, so step back.
+			drain(t, h, o.step(-1))
 			if o.path == "a.go" {
 				t.Fatalf("the diff is still of %q, want another file", o.path)
 			}

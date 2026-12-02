@@ -7,6 +7,7 @@ package diffview
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/eggzec/gh-tui/internal/core"
 )
@@ -39,15 +40,37 @@ func short(oid string) string {
 	return oid
 }
 
+// Compare orders two file paths as the tree of the files draws them with every
+// folder open: at each level the folders come first, by name, then the files,
+// by name. The tree, the diff and the steps between files all use it, so they
+// never disagree.
+func Compare(a, b string) int {
+	for {
+		ai, bi := strings.IndexByte(a, '/'), strings.IndexByte(b, '/')
+		switch {
+		case ai >= 0 && bi < 0:
+			return -1
+		case ai < 0 && bi >= 0:
+			return 1
+		case ai < 0:
+			return strings.Compare(a, b)
+		}
+		if c := strings.Compare(a[:ai], b[:bi]); c != 0 {
+			return c
+		}
+		a, b = a[ai+1:], b[bi+1:]
+	}
+}
+
 // Order lists the paths of the files in the order the diff steps through
-// them: sorted by byte order, without duplicates. It is the tree order with
-// every folder open.
+// them: the tree order with every folder open (see Compare), without
+// duplicates.
 func Order(fs []core.CommitFile) []string {
 	paths := make([]string, 0, len(fs))
 	for _, f := range fs {
 		paths = append(paths, f.Path)
 	}
-	slices.Sort(paths)
+	slices.SortFunc(paths, Compare)
 	return slices.Compact(paths)
 }
 
