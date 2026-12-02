@@ -4,6 +4,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/eggzec/gh-tui/internal/core"
+	"github.com/eggzec/gh-tui/internal/tui/itempreview"
 	"github.com/eggzec/gh-tui/internal/tui/prpanes/conv"
 	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 	"github.com/eggzec/gh-tui/internal/tui/prpanes/involved"
@@ -23,7 +24,7 @@ type drawnPeek struct {
 
 // PreviewService is what the previews of the Development and Blockers rows
 // read. *pulls.Service satisfies it.
-type PreviewService = dev.PreviewService
+type PreviewService = itempreview.PreviewService
 
 // WithPreviews reads the previews of the Development and Blockers rows from
 // svc. Without it those panes have none.
@@ -150,8 +151,8 @@ func (m *detailModal) hoverPreview(b panes.Box, it dev.Item, tree bool) string {
 	if p == nil || p.previews == nil {
 		return m.theme.Muted.Render("no preview")
 	}
-	o := dev.PreviewOptions{Repo: m.repo, Styles: p.devSt, Now: m.now(), Width: b.Rect.Inner().W}
-	return p.previews.View(dev.Row{
+	o := itempreview.Options{Repo: m.repo, Styles: p.devSt, Now: m.now(), Width: b.Rect.Inner().W}
+	return p.previews.View(itempreview.Row{
 		Key: m.slots.Hover(b.Pane).ID, Item: it, Refs: p.dev.Group(it.Group),
 		Loaded: !tree || p.dev.Loaded(), Stamp: p.dev.Version(),
 	}, o)

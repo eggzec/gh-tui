@@ -11,6 +11,7 @@ import (
 	"github.com/eggzec/gh-tui/internal/core"
 	"github.com/eggzec/gh-tui/internal/service/pulls"
 	refssvc "github.com/eggzec/gh-tui/internal/service/refs"
+	"github.com/eggzec/gh-tui/internal/tui/itempreview"
 	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 	"github.com/eggzec/gh-tui/internal/tui/refs"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
@@ -21,7 +22,7 @@ import (
 
 // DevService is what the Development pane reads. *pulls.Service satisfies it.
 type DevService interface {
-	dev.PreviewService
+	itempreview.PreviewService
 	CachedLinks(q pulls.LinksQuery) (core.PullLinks, bool)
 	Links(ctx context.Context, q pulls.LinksQuery) (core.PullLinks, error)
 }
@@ -43,7 +44,7 @@ type devPane struct {
 	// something to preview stays.
 	hov dev.Item
 	// previews reads and draws the preview of the hovered row.
-	previews *dev.Previews
+	previews *itempreview.Store
 }
 
 // devRefsMsg is what a read of what a pull request names brought.
@@ -100,7 +101,7 @@ func (m *panesModal) openDev(svc DevService, refSvc refs.Service, keys config.Ke
 	st := dev.NewStyles(m.theme, m.icons)
 	p := &devPane{
 		svc: svc, refSvc: refSvc, model: dev.New(dev.Options{Repo: m.repo, Styles: st, HideClosedBy: true}), styles: st,
-		previews: dev.NewPreviews(dev.ServiceReader(svc), dev.WithContext(m.ctx)),
+		previews: itempreview.NewStore(itempreview.ServiceReader(svc), itempreview.WithContext(m.ctx)),
 	}
 	p.model.SetKeyMap(km)
 	m.dev = p
@@ -309,8 +310,8 @@ func (m *panesModal) devPreview(b panes.Box) string {
 	if p == nil {
 		return m.placeholderPreview(b)
 	}
-	o := dev.PreviewOptions{Repo: m.repo, Styles: p.styles, Now: m.clock(), Width: b.Rect.Inner().W}
-	return p.previews.View(dev.Row{
+	o := itempreview.Options{Repo: m.repo, Styles: p.styles, Now: m.clock(), Width: b.Rect.Inner().W}
+	return p.previews.View(itempreview.Row{
 		Key: m.slots.Hover(b.Pane).ID, Item: p.hov, Refs: p.model.Group(p.hov.Group),
 		Loaded: p.model.Loaded(), Stamp: p.model.Version(),
 	}, o)

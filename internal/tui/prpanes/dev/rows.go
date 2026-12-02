@@ -197,11 +197,11 @@ func (b *builder) referencedBy(links core.PullLinks) {
 	}
 }
 
-// ident names the target of r: by number alone in the repository of the pull
-// request, and with its repository in another.
-func (b *builder) ident(r core.Reference) string {
+// Ident names the target of r: by number alone in the repository repo of the
+// pull request, and with its repository in another.
+func Ident(repo core.RepoRef, r core.Reference) string {
 	n := "#" + strconv.Itoa(r.Target.Number)
-	if r.Target.Repo.Same(b.o.Repo) {
+	if r.Target.Repo.Same(repo) {
 		return n
 	}
 	return r.Target.Repo.String() + n
@@ -210,13 +210,16 @@ func (b *builder) ident(r core.Reference) string {
 // glyph returns the state of r in its colour, or a dim question mark for an
 // item that couldn't be read.
 func (b *builder) glyph(r core.Reference) string {
-	return b.st.ref(r)
+	return b.st.Glyph(r)
 }
 
 // text is the text after the glyph: the name, and the title or what stopped it
 // from being read.
-func (b *builder) text(r core.Reference) string {
-	t := b.ident(r)
+func (b *builder) text(r core.Reference) string { return Text(b.o.Repo, r) }
+
+// Text is the text after the glyph of r, as the pull request of repo shows it.
+func Text(repo core.RepoRef, r core.Reference) string {
+	t := Ident(repo, r)
 	switch {
 	case r.Problem != "":
 		t += " can't be read: " + ui.OneLine(r.Problem)

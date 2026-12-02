@@ -1,4 +1,4 @@
-package dev
+package itempreview
 
 import (
 	"strings"
@@ -10,12 +10,13 @@ import (
 
 	"github.com/eggzec/gh-tui/internal/config"
 	"github.com/eggzec/gh-tui/internal/core"
+	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 )
 
 var now = time.Date(2026, 10, 17, 12, 0, 0, 0, time.UTC)
 
-func previewOpts(set string) PreviewOptions {
-	return PreviewOptions{Repo: self, Styles: opts(set).Styles, Now: now, Width: 50}
+func previewOpts(set string) Options {
+	return Options{Repo: self, Styles: opts(set).Styles, Now: now, Width: 50}
 }
 
 func plain(s string) string {
@@ -63,7 +64,7 @@ func TestPreviewGolden(t *testing.T) {
 		for name, got := range map[string]string{
 			"issue":  IssuePreview(issuePreview(), o),
 			"pull":   PullPreview(pullPreview(), o),
-			"header": HeaderPreview(Build(fixture(), Options{Repo: o.Repo, Styles: o.Styles}).Groups[GroupCloses], o),
+			"header": HeaderPreview(dev.Build(fixture(), dev.Options{Repo: o.Repo, Styles: o.Styles}).Groups[dev.GroupCloses], o),
 			"empty":  HeaderPreview(nil, o),
 		} {
 			t.Run(name+"-"+set, func(t *testing.T) {

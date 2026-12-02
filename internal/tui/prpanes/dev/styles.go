@@ -66,8 +66,8 @@ func NewStyles(t ui.Theme, ic ui.Icons) Styles {
 // labelNameWidth is the longest label name a chip of a preview shows.
 const labelNameWidth = 24
 
-// stateWords name the states, as a preview says them.
-var stateWords = [ui.NumStates]string{
+// StateWords name the states, as a preview says them.
+var StateWords = [ui.NumStates]string{
 	ui.IssueOpen:       "open",
 	ui.IssueClosed:     "closed",
 	ui.IssueNotPlanned: "not planned",
@@ -77,20 +77,32 @@ var stateWords = [ui.NumStates]string{
 	ui.PullClosed:      "closed",
 }
 
-// stateWord says the state of r, or is empty for an item that couldn't be read.
-func (s Styles) stateWord(r core.Reference) string {
+// StateWord says the state of r, or is empty for an item that couldn't be read.
+func (s Styles) StateWord(r core.Reference) string {
 	if r.Problem != "" {
 		return ""
 	}
 	if r.Target.Kind == core.KindPull {
-		return stateWords[ui.PullState(r.State, r.Draft)]
+		return StateWords[ui.PullState(r.State, r.Draft)]
 	}
-	return stateWords[ui.IssueState(core.Issue{State: r.State, Reason: r.Reason})]
+	return StateWords[ui.IssueState(core.Issue{State: r.State, Reason: r.Reason})]
 }
 
-// ref draws the state of r in its colour, or a dim question mark for an item
+// Dim draws text in the dim style.
+func (s Styles) Dim(text string) string { return s.dim.Render(text) }
+
+// Bold draws text in the bold style.
+func (s Styles) Bold(text string) string { return s.bold.Render(text) }
+
+// Warn draws text in the warning style.
+func (s Styles) Warn(text string) string { return s.warn.Render(text) }
+
+// Chip draws label l as a chip, and says how wide it is.
+func (s Styles) Chip(l core.Label) (chip string, width int) { return s.chips.Get(l) }
+
+// Glyph draws the state of r in its colour, or a dim question mark for an item
 // that couldn't be read.
-func (s Styles) ref(r core.Reference) string {
+func (s Styles) Glyph(r core.Reference) string {
 	if r.Problem != "" {
 		return s.dim.Render("?")
 	}

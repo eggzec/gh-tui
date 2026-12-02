@@ -9,6 +9,7 @@ import (
 	"github.com/eggzec/gh-tui/internal/core"
 	issuesvc "github.com/eggzec/gh-tui/internal/service/issues"
 	refssvc "github.com/eggzec/gh-tui/internal/service/refs"
+	"github.com/eggzec/gh-tui/internal/tui/itempreview"
 	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 	"github.com/eggzec/gh-tui/internal/tui/prpanes/involved"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
@@ -44,7 +45,7 @@ type sidePanes struct {
 	// previews reads and draws the previews of the Development and Blockers
 	// rows, or is nil without a service. devHov and depHov are the rows they
 	// follow, which the last row with something to preview stays.
-	previews       *dev.Previews
+	previews       *itempreview.Store
 	devHov, depHov dev.Item
 }
 
