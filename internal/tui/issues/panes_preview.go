@@ -177,8 +177,13 @@ func (m *detailModal) hoverPreview(b panes.Box, it dev.Item, tree bool) string {
 	case it.Kind == dev.Header:
 		return m.showText(b, id, itempreview.HeaderPreview(p.dev.Group(it.Group), o))
 	}
-	if _, ok := itempreview.TargetOf(it); !ok {
+	t, ok := itempreview.TargetOf(it)
+	if !ok {
 		return m.showText(b, "nothing", itempreview.Nothing(o))
+	}
+	if !p.pager.Shows(t) {
+		// The row is under the cursor, but the pager has not been given it yet.
+		return m.showText(b, "loading", itempreview.Loading(o))
 	}
 	in := b.Rect.Inner()
 	return p.pager.Draw(in.W, in.H)
@@ -237,6 +242,8 @@ func (m *detailModal) follow() tea.Cmd {
 	if m.slots == nil {
 		return nil
 	}
+	l := m.paneLayout()
+	m.sizeTrees(l)
 	m.slots.Follow(m)
 	p := m.side
 	if p == nil || p.pager == nil {
@@ -252,11 +259,6 @@ func (m *detailModal) follow() tea.Cmd {
 	default:
 		return nil
 	}
-	id := m.slots.Hover(f).ID
-	if id == "" {
-		return nil
-	}
-	l := m.paneLayout()
 	if _, ok := l.Box(f, panes.Preview); !ok {
 		return nil
 	}
@@ -269,6 +271,38 @@ func (m *detailModal) follow() tea.Cmd {
 	p.store.Seed(core.ItemFromReference(ref))
 	in, _ := l.Box(f, panes.Preview)
 	return p.pager.Show(t, m.previewOptions(in))
+}
+
+// sizeTrees gives the Development and Blockers trees the size they are drawn
+// at, since a tree knows its hovered row only once it is sized, and the
+// preview follows that row before the first draw.
+func (m *detailModal) sizeTrees(l panes.Layout) {
+	p := m.side
+	if p == nil {
+		return
+	}
+	if b, ok := l.Box(paneDevelopment, panes.List); ok {
+		in := b.Rect.Inner()
+		p.dev.SetSize(in.W, in.H)
+		focusTree(&p.dev, m.ctl.Nav.Focus() == paneDevelopment)
+	}
+	if b, ok := l.Box(paneBlockers, panes.List); ok {
+		in := b.Rect.Inner()
+		p.deps.SetSize(in.W, in.H)
+		focusTree(&p.deps, m.ctl.Nav.Focus() == paneBlockers)
+	}
+}
+
+// focusTree focuses t, or blurs it.
+func focusTree(t interface {
+	Focus()
+	Blur()
+}, on bool) {
+	if on {
+		t.Focus()
+	} else {
+		t.Blur()
+	}
 }
 
 // resetPreviews scrolls the previews back to their tops.

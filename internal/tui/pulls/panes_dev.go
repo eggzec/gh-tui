@@ -332,8 +332,13 @@ func (m *panesModal) devPreview(b panes.Box) string {
 	case p.hov.Kind == dev.Header:
 		return m.showText(b, id, itempreview.HeaderPreview(p.model.Group(p.hov.Group), o))
 	}
-	if _, ok := itempreview.TargetOf(p.hov); !ok {
+	t, ok := itempreview.TargetOf(p.hov)
+	if !ok {
 		return m.showText(b, "nothing", itempreview.Nothing(o))
+	}
+	if !m.pv.pager.Shows(t) {
+		// The row is under the cursor, but the pager has not been given it yet.
+		return m.showText(b, "loading", itempreview.Loading(o))
 	}
 	in := b.Rect.Inner()
 	return m.pv.pager.Draw(in.W, in.H)

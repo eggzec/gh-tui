@@ -122,6 +122,9 @@ func (p *Pager) Clear() { p.ShowText("", "") }
 // Target is the item the pager shows, and whether it shows one.
 func (p *Pager) Target() (core.Target, bool) { return p.target, p.shown }
 
+// Shows reports whether the pager is on the item t.
+func (p *Pager) Shows(t core.Target) bool { return p.shown && idOf(t) == idOf(p.target) }
+
 // Key names what the pager shows, or "".
 func (p *Pager) Key() string {
 	if !p.shown {

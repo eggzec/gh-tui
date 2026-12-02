@@ -290,7 +290,7 @@ func (m *detailModal) KeyLayers() []keyhelp.Layer {
 	tree := keyhelp.FromHelp("", m.keys.tree, false)
 	if pg, ok := m.previewPager(l); ok && inPreview {
 		// The preview takes the keys of the pager: moves, find and filter.
-		return []keyhelp.Layer{ui.MergeLayers(ctxModal, own), ui.PagerLayer(ctxPreview, pg.Pager())}
+		return []keyhelp.Layer{ui.MergeLayers(ctxModal, own), ui.PreviewPagerLayer(ctxPreview, pg.Pager())}
 	}
 	if inPreview {
 		tree = keyhelp.FromHelp("", m.keys.panes.scroll, false)

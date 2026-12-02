@@ -98,6 +98,30 @@ func TestBlockersPreviewShowsTheHoveredIssue(t *testing.T) {
 	}
 }
 
+// A tree is sized by the host before it is drawn, so the preview follows the
+// row at once, with no draw and no key in between.
+func TestBlockersPreviewFollowsBeforeTheFirstDraw(t *testing.T) {
+	t.Parallel()
+	f := &fakePreviews{body: 3}
+	h := started(t, blockedSvc(), 120, 30, WithPreviews(f))
+	press(t, h, "down", "enter")
+	m := h.modal()
+	if m == nil {
+		t.Fatal("enter didn't open the issue")
+	}
+	press(t, h, "*", "5")
+	if !m.ctl.Zoom.Zoomed() {
+		press(t, h, "z")
+	}
+	press(t, h, "l", "down")
+	if want := []int{12}; !slices.Equal(f.issueReads, want) {
+		t.Fatalf("issues read = %v, want %v", f.issueReads, want)
+	}
+	if v := ansi.Strip(m.View()); strings.Contains(v, "Nothing to show.") {
+		t.Errorf("the preview says nothing to show:\n%s", v)
+	}
+}
+
 func TestBlockersPreviewScrolls(t *testing.T) {
 	t.Parallel()
 	f := &fakePreviews{body: 80}

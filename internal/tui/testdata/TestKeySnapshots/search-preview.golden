@@ -41,12 +41,10 @@ Preview
   smart case | i | i | off
   ignore case | I | I | off
   cancel | esc | esc | off
-  search |  |  | off
   filter | & | & | on
   search | enter | ↵ | off
   cancel | esc | esc | off
   cancel | backspace ctrl+h | backspace/^h | off
   next match | n | n | on
   prev match | N | N | on
-  edit |  |  | off
   close | q esc | q/esc | on
