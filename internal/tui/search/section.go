@@ -23,7 +23,6 @@ import (
 	"github.com/eggzec/gh-tui/internal/service/search"
 	"github.com/eggzec/gh-tui/internal/tui/details"
 	"github.com/eggzec/gh-tui/internal/tui/itempreview"
-	"github.com/eggzec/gh-tui/internal/tui/prpanes/dev"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 	"github.com/eggzec/gh-tui/pkg/bubbles/pager"
 	"github.com/eggzec/gh-tui/pkg/markdown"
@@ -145,15 +144,12 @@ type Section struct {
 	pv    pager.Model
 	pvKey string
 	// items reads issues and pull requests, which item shows while itemOn,
-	// instead of pv. pvW and pvH are the size of the preview, and shownW the
-	// width the item was last shown for.
-	items     *itempreview.Store
-	item      *itempreview.Pager
-	itemOpts  []itempreview.Option
-	itemOn    bool
-	pvW, pvH  int
-	shownW    int
-	devStyles dev.Styles
+	// instead of pv. pvW and pvH are the size of the preview.
+	items    *itempreview.Store
+	item     *itempreview.Pager
+	itemOpts []itempreview.Option
+	itemOn   bool
+	pvW, pvH int
 	// md renders the bodies of issues for the preview, and is nil until the
 	// first one is.
 	md *markdown.Renderer
@@ -325,7 +321,6 @@ func (s *Section) SetTheme(t ui.Theme) {
 	s.input.SetStyles(inputStyles(t))
 	s.pv.SetStyles(t.Pager(s.icons))
 	s.item.SetStyles(t, s.icons)
-	s.devStyles = dev.NewStyles(t, s.icons)
 	if s.md != nil {
 		s.md.SetStyle(t.Thread(s.icons).Markdown)
 		s.md.SetGlyphs(s.icons.Markdown)

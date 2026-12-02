@@ -39,7 +39,7 @@ func isItem(h core.SearchHit) bool {
 
 // itemOptions is what the item pager draws its header with.
 func (s *Section) itemOptions() itempreview.Options {
-	return itempreview.Options{Styles: s.devStyles, Now: s.now(), Width: s.pvW}
+	return itempreview.Options{Now: s.now()}
 }
 
 // syncItem shows the issue or pull request hit h in the item pager, and marks
@@ -48,22 +48,17 @@ func (s *Section) syncItem(key string, h core.SearchHit) tea.Cmd {
 	it := core.ItemFromHit(h)
 	s.items.Seed(it)
 	if s.itemOn && key == s.pvKey {
-		// Only the width changed, which the header is drawn for.
-		if s.pvW == s.shownW {
-			return nil
-		}
-		s.shownW = s.pvW
-		return s.item.Show(it.Target, s.itemOptions())
+		return nil
 	}
-	s.pvKey, s.shownW = key, s.pvW
+	s.pvKey = key
 	if !s.itemOn {
 		s.itemOn = true
 		s.pvFocus(s.focused && s.area == resultsArea && s.preview)
 	}
-	// The terms go first: a new item takes them as it is shown, and the same
-	// item under a new query takes them at once.
-	hl := s.item.SetHighlight(queryTerms(s.text)...)
-	return tea.Batch(hl, s.item.Show(it.Target, s.itemOptions()))
+	// Show first, so that the terms are searched in the new item and the
+	// previous one keeps its place.
+	show := s.item.Show(it.Target, s.itemOptions())
+	return tea.Batch(show, s.item.SetHighlight(queryTerms(s.text)...))
 }
 
 // leaveItem returns the preview to the pager of the other hits.
