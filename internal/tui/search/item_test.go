@@ -171,6 +171,22 @@ func TestItemPreviewShowsWhatTheStoreReads(t *testing.T) {
 	}
 }
 
+func TestItemPreviewCountsTheMatchesOfTheBody(t *testing.T) {
+	var b strings.Builder
+	for range 6 {
+		b.WriteString("tea in the body\n\n")
+	}
+	s := itemSection(t, &fakeItems{body: b.String()})
+	// The six lines of the body, and the title.
+	n := s.item.Pager().Matches()
+	if n < 7 {
+		t.Fatalf("the loaded item should hold at least 7 matches, got %d:\n%s", n, screen(s))
+	}
+	if want := fmt.Sprintf("match 1/%d", n); !strings.Contains(screen(s), want) {
+		t.Errorf("the footer should read %q:\n%s", want, screen(s))
+	}
+}
+
 func TestRefreshReadsTheItemAgain(t *testing.T) {
 	items := &fakeItems{body: "A body", failFirst: true}
 	s := itemSection(t, items)
