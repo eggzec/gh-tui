@@ -271,7 +271,12 @@ func contextTitle(ctx string) string {
 // waits for, a search or an option, which stands alone.
 func PagerLayer(ctx string, p *pager.Model, own ...key.Binding) keyhelp.Layer {
 	if !p.Capturing() {
-		return MergeLayers(ctx, keyhelp.Layer{Bindings: own, Short: own}, keyhelp.FromHelp("", p, false))
+		// A key the context leaves unbound (`edit: []`) is no row of the help.
+		pl := keyhelp.FromHelp("", p, false)
+		bound := func(b key.Binding) bool { return len(b.Keys()) > 0 }
+		pl.Bindings = slices.DeleteFunc(pl.Bindings, func(b key.Binding) bool { return !bound(b) })
+		pl.Short = slices.DeleteFunc(pl.Short, func(b key.Binding) bool { return !bound(b) })
+		return MergeLayers(ctx, keyhelp.Layer{Bindings: own, Short: own}, pl)
 	}
 	l := keyhelp.FromHelp("pager", p, true)
 	switch {
@@ -280,6 +285,22 @@ func PagerLayer(ctx string, p *pager.Model, own ...key.Binding) keyhelp.Layer {
 	case p.ChoosingOption():
 		l.Context, l.Source = "pager_option", contextTitle("pager_option")
 	}
+	return l
+}
+
+// PreviewPagerLayer is PagerLayer for a pager beside a list in a modal, whose
+// own bindings already list the keys that close the modal: the pager's row
+// that closes it is left out, so that it does not claim them a second time.
+func PreviewPagerLayer(ctx string, p *pager.Model, own ...key.Binding) keyhelp.Layer {
+	l := PagerLayer(ctx, p, own...)
+	if p.Capturing() {
+		return l
+	}
+	closes := func(b key.Binding) bool {
+		return slices.Contains(keymap.Actions(b), "global.dismiss") || slices.Contains(keymap.Actions(b), "global.quit")
+	}
+	l.Bindings = slices.DeleteFunc(l.Bindings, closes)
+	l.Short = slices.DeleteFunc(l.Short, closes)
 	return l
 }
 

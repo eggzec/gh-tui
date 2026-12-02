@@ -46,8 +46,17 @@ func (m *panesModal) placeholderPreview(panes.Box) string {
 }
 
 // follow moves the previews to the rows that the lists have under their
-// cursors.
-func (m *panesModal) follow() { m.slots.Follow(m) }
+// cursors. The Development tree knows its hovered row only once it is sized,
+// so it gets the size it is drawn at first.
+func (m *panesModal) follow() {
+	if m.dev != nil {
+		if b, ok := m.layout().Box(paneDevelopment, panes.List); ok {
+			in := b.Rect.Inner()
+			m.dev.model.SetSize(in.W, in.H)
+		}
+	}
+	m.slots.Follow(m)
+}
 
 // offset is how far the preview of the focused pane is scrolled.
 func (m *panesModal) offset() int { return m.slots.Offset(m.ctl.Nav.Focus()) }
