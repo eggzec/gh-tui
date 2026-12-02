@@ -1315,12 +1315,18 @@ keys:
     prev_match: [N]
     up: [up, k]
     down: [down, j]
+    left: [left, h]
+    right: [right, l]
     page_up: [ctrl+b, pgup]
     page_down: [ctrl+f, pgdown]
     half_page_up: [ctrl+u]
     half_page_down: [ctrl+d]
     top: ["g g", home]
     bottom: [G, end]
+    option: ["-"]
+    # The pager reads this action, but a preview has no file to open in an
+    # editor.
+    edit: []
     # In a zoomed pane with a preview (Involved, Development, Blockers),
     # scroll the preview beside the list, or move the list from the preview.
     # These keys serve the issue's panes; the pull request's are those of

@@ -89,7 +89,7 @@ func TestCommitsCapped(t *testing.T) {
 func TestReferencedByDedup(t *testing.T) {
 	p := itemIssue()
 	noRepo := core.Reference{Target: core.Target{Number: 3, Kind: core.KindPull}, Title: "Same"}
-	p.ReferencedBy = loaded([]core.Reference{pull(3, "Same", core.StateOpen, false), noRepo, pull(4, "Other", core.StateOpen, false)})
+	p.ReferencedBy = loaded([]core.Reference{pull(3, "Same"), noRepo, pull(4, "Other")})
 	got := joined(SecReferencedBy.lines(p, sectionOpts(), plainMD))
 	if n := strings.Count(got, "Same"); n != 1 {
 		t.Errorf("Same shown %d times:\n%s", n, got)

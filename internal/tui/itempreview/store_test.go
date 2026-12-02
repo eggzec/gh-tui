@@ -19,20 +19,20 @@ func previewOpts(set string) Options {
 }
 
 func TestHeaderPreviewPerGroup(t *testing.T) {
-	bad := issue(self, 9, "unreadable", core.StateOpen)
+	bad := issue(self, 9, "unreadable")
 	bad.Problem = "gone"
 	links := core.PullLinks{
-		Closes: []core.LinkedIssue{{Issue: issue(self, 1, "closed one", core.StateOpen)}},
-		Linked: []core.Reference{pull(2, "linked one", core.StateOpen, false)},
+		Closes: []core.LinkedIssue{{Issue: issue(self, 1, "closed one")}},
+		Linked: []core.Reference{pull(2, "linked one")},
 		// The mentions also name what the item closes and what closes it, and one
 		// that could not be read: none of them is a row under Mentions.
 		Mentions: []core.Reference{
-			issue(self, 3, "mention one", core.StateOpen),
-			issue(self, 1, "closed one", core.StateOpen),
-			pull(2, "linked one", core.StateOpen, false),
+			issue(self, 3, "mention one"),
+			issue(self, 1, "closed one"),
+			pull(2, "linked one"),
 			bad,
 		},
-		Mentioned: []core.Reference{issue(self, 4, "referenced one", core.StateOpen), bad},
+		Mentioned: []core.Reference{issue(self, 4, "referenced one"), bad},
 	}
 	rows := dev.Build(links, dev.Options{Repo: self, Styles: previewOpts("unicode").Styles})
 	for group, want := range map[string]string{
@@ -58,7 +58,7 @@ type fakeReader struct {
 }
 
 func (f *fakeReader) CachedIssue(t core.Target) (core.IssuePreview, bool) {
-	return core.IssuePreview{Reference: issue(self, t.Number, "cached", core.StateOpen)}, f.cached
+	return core.IssuePreview{Reference: issue(self, t.Number, "cached")}, f.cached
 }
 
 func (f *fakeReader) Issue(ctx context.Context, t core.Target) (core.IssuePreview, error) {
@@ -66,7 +66,7 @@ func (f *fakeReader) Issue(ctx context.Context, t core.Target) (core.IssuePrevie
 	if f.honorCtx && ctx.Err() != nil {
 		return core.IssuePreview{}, ctx.Err()
 	}
-	return core.IssuePreview{Reference: issue(self, t.Number, "read", core.StateOpen), Body: "body"}, f.err
+	return core.IssuePreview{Reference: issue(self, t.Number, "read"), Body: "body"}, f.err
 }
 
 func (f *fakeReader) CachedPull(core.Target) (core.PullPreview, bool) {
@@ -75,7 +75,7 @@ func (f *fakeReader) CachedPull(core.Target) (core.PullPreview, bool) {
 
 func (f *fakeReader) Pull(_ context.Context, t core.Target) (core.PullPreview, error) {
 	f.pulls++
-	return core.PullPreview{Reference: pull(t.Number, "pull", core.StateOpen, false), HeadSHA: f.sha}, f.err
+	return core.PullPreview{Reference: pull(t.Number, "pull"), HeadSHA: f.sha}, f.err
 }
 
 func (f *fakeReader) CachedComments(core.Target, string) (core.Page[core.Comment], bool) {
@@ -112,7 +112,7 @@ func run(s *Store, cmd tea.Cmd) tea.Cmd {
 func TestEnsureNeedsMinusHave(t *testing.T) {
 	f := &fakeReader{}
 	s := New(WithReader(f))
-	s.Seed(core.ItemFromIssue(core.IssuePreview{Reference: issue(self, 1, "x", core.StateOpen)}))
+	s.Seed(core.ItemFromIssue(core.IssuePreview{Reference: issue(self, 1, "x")}))
 	if s.Ensure(issueT(1), core.FieldHead|core.FieldLabels) != nil {
 		t.Error("parts that are held were read")
 	}
@@ -229,10 +229,10 @@ func TestRetry(t *testing.T) {
 
 func TestEviction(t *testing.T) {
 	s := New(WithReader(&fakeReader{}), WithCapacity(2))
-	s.Seed(core.ItemFromReference(issue(self, 1, "one", core.StateOpen)))
+	s.Seed(core.ItemFromReference(issue(self, 1, "one")))
 	s.Ensure(issueT(1), core.FieldBody) // a read out keeps its item
-	s.Seed(core.ItemFromIssue(core.IssuePreview{Reference: issue(self, 2, "two", core.StateOpen)}))
-	s.Seed(core.ItemFromIssue(core.IssuePreview{Reference: issue(self, 3, "three", core.StateOpen)}))
+	s.Seed(core.ItemFromIssue(core.IssuePreview{Reference: issue(self, 2, "two")}))
+	s.Seed(core.ItemFromIssue(core.IssuePreview{Reference: issue(self, 3, "three")}))
 	if s.Get(issueT(1)).Target.Number != 1 {
 		t.Error("an item with a read out was evicted")
 	}
@@ -247,14 +247,14 @@ func TestEviction(t *testing.T) {
 func TestSeedNewerDropsStale(t *testing.T) {
 	s := New()
 	at := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	old := core.ItemFromIssue(core.IssuePreview{Reference: issue(self, 1, "x", core.StateOpen), UpdatedAt: at, Body: "old"})
+	old := core.ItemFromIssue(core.IssuePreview{Reference: issue(self, 1, "x"), UpdatedAt: at, Body: "old"})
 	s.Seed(old)
 	same := core.ItemPreview{Target: issueT(1), Head: old.Head}
 	s.Seed(same)
 	if !s.Get(issueT(1)).Body.Loaded {
 		t.Error("the same update time dropped the body")
 	}
-	newer := core.ItemFromReference(issue(self, 1, "x", core.StateOpen))
+	newer := core.ItemFromReference(issue(self, 1, "x"))
 	newer.Head = core.Known(core.ItemHead{Title: "x", UpdatedAt: at.Add(time.Hour)})
 	s.Seed(newer)
 	got := s.Get(issueT(1))
@@ -278,7 +278,7 @@ func TestAutoFetchOff(t *testing.T) {
 }
 
 func TestRowTarget(t *testing.T) {
-	it := dev.Item{Kind: dev.Issue, Ref: issue(self, 1, "x", core.StateOpen)}
+	it := dev.Item{Kind: dev.Issue, Ref: issue(self, 1, "x")}
 	if tg, needs, ok := rowTarget(it); !ok || tg.Kind != core.KindIssue || needs != issueFields {
 		t.Errorf("issue row = %v %v %v", tg, needs, ok)
 	}

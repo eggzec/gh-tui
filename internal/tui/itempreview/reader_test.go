@@ -34,11 +34,11 @@ func TestReferencesFrom(t *testing.T) {
 	noRepo := core.Reference{Target: core.Target{Number: 5, Kind: core.KindPull}, Title: "Written"}
 	f := &fakeRefsService{
 		r: core.References{
-			Closing: []core.Reference{pull(3, "Closing", core.StateOpen, false)},
-			Written: []core.Reference{noRepo, issue(self, 8, "An issue", core.StateOpen)},
+			Closing: []core.Reference{pull(3, "Closing")},
+			Written: []core.Reference{noRepo, issue(self, 8, "An issue")},
 		},
 		m: core.Page[core.Reference]{Items: []core.Reference{
-			pull(3, "Closing again", core.StateOpen, false),
+			pull(3, "Closing again"),
 			{Target: core.Target{Repo: other, Number: 3, Kind: core.KindPull}, Title: "Elsewhere"},
 			{Target: core.Target{Repo: self, Number: 5, Kind: core.KindPull}, Title: "Same as written"},
 			{Target: core.Target{Repo: self, Number: 9}, Title: "Unknown kind"},
