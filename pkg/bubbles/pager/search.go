@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/eggzec/gh-tui/pkg/bubbles/internal/wrap"
 	"github.com/eggzec/gh-tui/pkg/bubbles/keymap"
@@ -130,10 +131,16 @@ func (m *Model) SetSearchAny(terms ...string) tea.Cmd {
 		m.clearSearch()
 		return nil
 	}
+	// Each term takes the case mode on its own, so under smart case a
+	// capital makes only that term exact.
+	parts := make([]string, len(terms))
 	for i, t := range terms {
-		terms[i] = regexp.QuoteMeta(t)
+		parts[i] = regexp.QuoteMeta(t)
+		if m.cases == caseIgnore || m.cases == caseSmart && !strings.ContainsFunc(t, unicode.IsUpper) {
+			parts[i] = "(?i:" + parts[i] + ")"
+		}
 	}
-	re, err := compile("(?i)"+strings.Join(terms, "|"), caseIgnore)
+	re, err := regexp.Compile(strings.Join(parts, "|"))
 	if err != nil {
 		return nil
 	}
