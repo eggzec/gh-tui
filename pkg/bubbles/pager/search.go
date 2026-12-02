@@ -104,7 +104,8 @@ func (m Model) Query() string { return m.search.query }
 func (m Model) Matches() int { return m.search.total() }
 
 // SetSearch searches the content for query, as it is and not as a
-// pattern, ignoring case, and jumps to the first match, so that a parent
+// pattern, in the pager's case mode (smart case matches case only when the
+// query has a capital), and jumps to the first match, so that a parent
 // can open the pager on what it is looking for: the first from the line
 // GoToLine marked, if it did, or else from the start. The search is of the
 // content shown, so set it after SetContent and GoToLine; new content
@@ -114,8 +115,9 @@ func (m Model) Matches() int { return m.search.total() }
 // background.
 func (m *Model) SetSearch(query string) tea.Cmd { return m.SetSearchAny(query) }
 
-// SetSearchAny is SetSearch for several terms, each as it is, and the
-// lines with any of them match. Empty terms are ignored, and no terms
+// SetSearchAny is SetSearch for several terms, each as it is and each with
+// the case mode on its own, so a term without a capital ignores case under
+// smart case. The lines with any of them match. Empty terms are ignored, and no terms
 // clear the search.
 func (m *Model) SetSearchAny(terms ...string) tea.Cmd {
 	terms = slices.DeleteFunc(slices.Clone(terms), func(t string) bool { return t == "" })

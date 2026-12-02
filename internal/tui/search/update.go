@@ -90,6 +90,10 @@ func (s *Section) update(msg tea.Msg) tea.Cmd {
 		var cmd tea.Cmd
 		s.pv, cmd = s.pv.Update(msg)
 		cmds = append(cmds, cmd)
+		if s.itemOn {
+			// What the pager sends itself, such as the end of the editor.
+			cmds = append(cmds, s.item.Update(msg))
+		}
 	}
 	for _, l := range s.hits {
 		var cmd tea.Cmd
