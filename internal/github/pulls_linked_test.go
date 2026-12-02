@@ -197,6 +197,9 @@ func TestIssuePreview(t *testing.T) {
 	if len(got.Labels) != 1 || got.Labels[0].Name != "bug" || got.Labels[0].Color != "d73a4a" {
 		t.Errorf("Labels = %+v, want bug", got.Labels)
 	}
+	if !slices.Equal(got.Assignees, []string{"alice", "bob"}) || !got.UpdatedAt.Equal(time.Date(2026, 9, 4, 8, 30, 0, 0, time.UTC)) {
+		t.Errorf("assignees and update = %v, %v, want alice and bob, 4 Sep", got.Assignees, got.UpdatedAt)
+	}
 	if got.BlockersTotal != 4 || len(got.Blockers) != 1 || got.Blockers[0].Target.Number != 5 {
 		t.Errorf("blockers = %+v of %d, want #5 of 4", got.Blockers, got.BlockersTotal)
 	}
@@ -248,6 +251,13 @@ func TestPullPreview(t *testing.T) {
 	if len(got.Reviews) != 2 || got.Reviews[0] != (core.PreviewReview{Author: "alice", State: core.ReviewStateApproved}) ||
 		got.Reviews[1].State != core.ReviewStateChangesRequested {
 		t.Errorf("Reviews = %+v, want alice's approval and bob's request", got.Reviews)
+	}
+	if got.HeadSHA != "0123456789abcdef0123456789abcdef01234567" || !got.UpdatedAt.Equal(time.Date(2026, 9, 5, 9, 15, 0, 0, time.UTC)) ||
+		!slices.Equal(got.Assignees, []string{"carol"}) {
+		t.Errorf("head, update and assignees = %q, %v, %v", got.HeadSHA, got.UpdatedAt, got.Assignees)
+	}
+	if got.CommentsTotal != 7 || len(got.Comments) != 2 || got.Comments[0].Author != "alice" || got.Comments[1].Author != "" {
+		t.Errorf("comments = %+v of %d, want 2 of 7, the second from a deleted account", got.Comments, got.CommentsTotal)
 	}
 }
 

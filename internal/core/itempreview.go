@@ -137,6 +137,66 @@ func (p ItemPreview) IsPull() bool {
 	return p.Target.Kind == KindPull
 }
 
+// ItemFromReference builds the placeholder a row gives before anything is
+// read. The head is not marked loaded, so a Seed of it only creates the item,
+// and an Ensure still reads the head.
+func ItemFromReference(r Reference) ItemPreview {
+	t := r.Target
+	return ItemPreview{
+		Target: t,
+		Head: Field[ItemHead]{Value: ItemHead{
+			Title: r.Title, State: r.State, Reason: r.Reason, Draft: r.Draft, URL: r.URL,
+		}},
+	}
+}
+
+func previewHead(r Reference, author string, created, updated time.Time) Field[ItemHead] {
+	return Known(ItemHead{
+		Title: r.Title, State: r.State, Reason: r.Reason, Draft: r.Draft, URL: r.URL,
+		Author: author, CreatedAt: created, UpdatedAt: updated,
+	})
+}
+
+// ItemFromIssue builds the preview an issue read gives: the head, labels,
+// assignees, body, blockers and the comment tail.
+func ItemFromIssue(p IssuePreview) ItemPreview {
+	t := p.Target
+	t.Kind = KindIssue
+	return ItemPreview{
+		Target:    t,
+		Head:      previewHead(p.Reference, p.Author, p.CreatedAt, p.UpdatedAt),
+		Labels:    Known(p.Labels),
+		Assignees: Known(p.Assignees),
+		Body:      Known(p.Body),
+		Blockers: Known(BlockerList{
+			Items: p.Blockers, Total: p.BlockersTotal, Supported: p.BlockersSupported,
+		}),
+		Comments: Known(CommentTail{Items: p.Comments, Total: p.CommentsTotal}),
+	}
+}
+
+// ItemFromPull builds the preview a pull request read gives: the head, labels,
+// assignees, body, the pull facts, reviews, checks and the comment tail.
+func ItemFromPull(p PullPreview) ItemPreview {
+	t := p.Target
+	t.Kind = KindPull
+	return ItemPreview{
+		Target:    t,
+		Head:      previewHead(p.Reference, p.Author, time.Time{}, p.UpdatedAt),
+		Labels:    Known(p.Labels),
+		Assignees: Known(p.Assignees),
+		Body:      Known(p.Body),
+		Pull: Known(PullFacts{
+			Head: p.Head, Base: p.Base, HeadSHA: p.HeadSHA,
+			Additions: p.Additions, Deletions: p.Deletions, ChangedFiles: p.ChangedFiles,
+			ReviewDecision: p.ReviewDecision,
+		}),
+		Reviews:  Known(p.Reviews),
+		Checks:   Known(p.Checks),
+		Comments: Known(CommentTail{Items: p.Comments, Total: p.CommentsTotal}),
+	}
+}
+
 // ItemFromHit builds the preview a search hit of issues or pull requests
 // gives: the head, labels, assignees and body. The comments are only a count
 // in the hit, so they are not loaded. A hit of another kind gives an empty

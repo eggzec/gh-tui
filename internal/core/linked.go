@@ -61,7 +61,10 @@ type IssuePreview struct {
 	Reference
 	Author    string
 	CreatedAt time.Time
+	UpdatedAt time.Time
 	Labels    []Label
+	// Assignees are the logins of those it is assigned to.
+	Assignees []string
 	// Blockers are the first issues that block it, and BlockersTotal how many
 	// there are. BlockersSupported is false on a server without issue
 	// dependencies.
@@ -78,14 +81,20 @@ type IssuePreview struct {
 type PullPreview struct {
 	Reference
 	Author                             string
+	UpdatedAt                          time.Time
 	Head, Base                         string
+	HeadSHA                            string
 	Additions, Deletions, ChangedFiles int
 	ReviewDecision                     ReviewDecision
 	// Reviews are the latest opinionated review of each reviewer.
-	Reviews []PreviewReview
-	Labels  []Label
+	Reviews   []PreviewReview
+	Labels    []Label
+	Assignees []string
 	// Checks counts the checks of the head commit, and is zero for a commit
 	// with none.
 	Checks CheckCounts
 	Body   string
+	// Comments are the last few comments, the oldest first, of CommentsTotal.
+	Comments      []PreviewComment
+	CommentsTotal int
 }
