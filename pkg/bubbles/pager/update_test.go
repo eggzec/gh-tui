@@ -172,6 +172,25 @@ func TestSetSearch(t *testing.T) {
 	}
 }
 
+func TestSetSearchAnySmartCasePerTerm(t *testing.T) {
+	text := "Alpha\nalpha\nALPHA\nbeta\nBeta"
+	m := open(t, "words.txt", text, WithSize(40, 11))
+	m.SetSearchAny("alpha")
+	if m.Matches() != 3 {
+		t.Errorf("a lowercase term: %d matches, want 3 in either case", m.Matches())
+	}
+	m = open(t, "words.txt", text, WithSize(40, 11))
+	m.SetSearchAny("Alpha")
+	if m.Matches() != 1 {
+		t.Errorf("a term with a capital: %d matches, want 1 in that case only", m.Matches())
+	}
+	m = open(t, "words.txt", text, WithSize(40, 11))
+	m.SetSearchAny("Alpha", "beta")
+	if m.Matches() != 3 {
+		t.Errorf("mixed terms: %d matches, want 3 (Alpha exact, beta either case)", m.Matches())
+	}
+}
+
 func TestSetSearchMissIsQuiet(t *testing.T) {
 	m := open(t, "lines.txt", numbered(20), WithSize(40, 11))
 	m.SetSearch("kiwi")
@@ -179,11 +198,11 @@ func TestSetSearchMissIsQuiet(t *testing.T) {
 		t.Errorf("note %q (info %v), query %q; want the quiet note and no search", m.Note(), m.flashInfo, m.Query())
 	}
 	m.SetSearch("LINE")
-	if m.Matches() == 0 {
-		t.Error("SetSearch should ignore case")
+	if m.Matches() != 0 {
+		t.Error("a term with a capital should match only that case")
 	}
 	m = open(t, "lines.txt", numbered(100), WithSize(40, 11))
-	m.SetSearchAny("kiwi", "LINE X ")
+	m.SetSearchAny("kiwi", "line x ")
 	if m.Matches() != 15 {
 		t.Errorf("any of the terms: %d matches, want 15", m.Matches())
 	}

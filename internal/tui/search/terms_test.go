@@ -44,8 +44,12 @@ func TestPreviewMissIsQuiet(t *testing.T) {
 	if got := s.pv.Note(); got != "no match in preview" {
 		t.Errorf("note = %q, want the quiet note", got)
 	}
-	s.pv.SetSearchAny(queryTerms("SUMMARY is:open")...)
+	s.pv.SetSearchAny(queryTerms("summary is:open")...)
 	if s.pv.Matches() != 1 {
-		t.Errorf("matches = %d, want 1 for a word in another case", s.pv.Matches())
+		t.Errorf("matches = %d, want 1 for a lowercase term", s.pv.Matches())
+	}
+	s.pv.SetSearchAny(queryTerms("SUMMARY is:open")...)
+	if s.pv.Matches() != 0 {
+		t.Errorf("matches = %d, want 0 for a term with capitals in another case", s.pv.Matches())
 	}
 }
