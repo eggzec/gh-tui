@@ -5,6 +5,7 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/eggzec/gh-tui/pkg/bubbles/internal/wrap"
 	"github.com/eggzec/gh-tui/pkg/bubbles/keymap"
@@ -36,6 +37,8 @@ type search struct {
 	// invert makes the lines re doesn't match the matches, one per line,
 	// marked in the gutter.
 	invert bool
+	// auto marks a search a parent set, which says a miss quietly.
+	auto bool
 	// running reports whether the command that finds the matches is still
 	// going.
 	running bool
@@ -100,13 +103,22 @@ func (m Model) Query() string { return m.search.query }
 func (m Model) Matches() int { return m.search.total() }
 
 // SetSearch searches the content for query, as it is and not as a
-// pattern, and jumps to the first match, so that a parent can open the
-// pager on what it is looking for: the first from the line GoToLine
-// marked, if it did, or else from the start. The search is of the content
-// shown, so set it after SetContent and GoToLine; new content clears it.
-// An empty query clears it too. The returned command searches large
-// content in the background.
-func (m *Model) SetSearch(query string) tea.Cmd {
+// pattern, ignoring case, and jumps to the first match, so that a parent
+// can open the pager on what it is looking for: the first from the line
+// GoToLine marked, if it did, or else from the start. The search is of the
+// content shown, so set it after SetContent and GoToLine; new content
+// clears it. An empty query clears it too. A parent's search is automatic:
+// when it finds nothing, the pager says so quietly, not as a failed search
+// of the user's. The returned command searches large content in the
+// background.
+func (m *Model) SetSearch(query string) tea.Cmd { return m.SetSearchAny(query) }
+
+// SetSearchAny is SetSearch for several terms, each as it is, and the
+// lines with any of them match. Empty terms are ignored, and no terms
+// clear the search.
+func (m *Model) SetSearchAny(terms ...string) tea.Cmd {
+	terms = slices.DeleteFunc(slices.Clone(terms), func(t string) bool { return t == "" })
+	query := strings.Join(terms, " ")
 	m.closePrompt()
 	from := m.mark
 	if from < 0 {
@@ -118,11 +130,14 @@ func (m *Model) SetSearch(query string) tea.Cmd {
 		m.clearSearch()
 		return nil
 	}
-	re, err := compile(regexp.QuoteMeta(query), m.cases)
+	for i, t := range terms {
+		terms[i] = regexp.QuoteMeta(t)
+	}
+	re, err := compile("(?i)"+strings.Join(terms, "|"), caseIgnore)
 	if err != nil {
 		return nil
 	}
-	return m.runSearch(query, re, false, from, false)
+	return m.begin(search{query: query, re: re, from: from, cur: -1, auto: true})
 }
 
 // clearSearch forgets the search, and stops it if it is still running.
@@ -151,7 +166,7 @@ func (m *Model) enableSearchKeys() {
 // leaves the window where it is.
 func (m *Model) researchShown() tea.Cmd {
 	s := m.search
-	return m.runSearch(s.query, s.re, s.invert, m.topLine(), true)
+	return m.begin(search{query: s.query, re: s.re, invert: s.invert, auto: s.auto, from: m.topLine(), cur: -1, stay: true})
 }
 
 // runSearch starts a search of the content for the lines re matches, or
@@ -161,8 +176,14 @@ func (m *Model) researchShown() tea.Cmd {
 // the matches arrive. The window shows its matches at once either way. It
 // jumps to the first match unless stay is set.
 func (m *Model) runSearch(query string, re *regexp.Regexp, invert bool, from int, stay bool) tea.Cmd {
+	return m.begin(search{query: query, re: re, invert: invert, from: from, cur: -1, stay: stay})
+}
+
+// begin runs the search s, which has its query and pattern set.
+func (m *Model) begin(s search) tea.Cmd {
+	re, invert := s.re, s.invert
 	m.clearSearch()
-	m.search = search{query: query, re: re, invert: invert, from: from, cur: -1, stay: stay}
+	m.search = s
 	// Marks in the gutter may widen it.
 	m.clamp()
 	m.search.top, m.search.row = m.top, m.row
@@ -253,8 +274,15 @@ func (m *Model) found(lines, ends []int32) {
 	s.running, s.lines, s.ends = false, lines, ends
 	m.stopSearch = nil
 	if len(lines) == 0 {
+		auto := s.auto
 		m.clearSearch()
 		m.clamp()
+		if auto {
+			// The parent looked for this, not the user, so a miss is not
+			// an error.
+			m.info(noteNoMatch)
+			return
+		}
 		m.flash = noteNotFound
 		return
 	}

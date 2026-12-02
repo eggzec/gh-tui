@@ -152,7 +152,7 @@ func TestMaskSearchWithoutAHookIsOverTheShownRows(t *testing.T) {
 	m, _ := maskPager(t)
 	m.SetVisible(foldMask(30), foldAnchor)
 	_ = m.SetSearch("row 5")
-	if m.Matches() != 0 || m.flash != noteNotFound {
+	if m.Matches() != 0 || m.flash != noteNoMatch {
 		t.Errorf("%d matches, note %q", m.Matches(), m.flash)
 	}
 	_ = m.SetSearch("row 1")

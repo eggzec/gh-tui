@@ -65,7 +65,7 @@ func codeFileKey(h core.CodeHit) string {
 // whole file once read, at its first line that holds the query, or why the
 // file is not shown.
 func (s *Section) codeBody(h core.CodeHit) previewBody {
-	b := previewBody{key: codeFileKey(h) + " " + s.text, name: h.Path, find: s.text}
+	b := previewBody{key: codeFileKey(h) + " " + s.text, name: h.Path, find: queryTerms(s.text)}
 	own := func() string { return codeText(h) }
 	b.text = own
 	if s.codeReader == nil || s.codeReader(h) == nil {
@@ -78,11 +78,11 @@ func (s *Section) codeBody(h core.CodeHit) previewBody {
 		b.text = func() string { return own() + "\nLoading more" + s.icons.Ellipsis + "\n" }
 	case errors.Is(e.err, core.ErrTooLarge):
 		b.key += " large"
-		b.text, b.find = nil, ""
+		b.text, b.find = nil, nil
 		b.message = ui.TooLargeText(h.Path, e.err)
 	case errors.Is(e.err, errBinary):
 		b.key += " binary"
-		b.text, b.find = nil, ""
+		b.text, b.find = nil, nil
 		b.message = "Binary file, not shown"
 	case e.err != nil:
 		b.key += " failed"

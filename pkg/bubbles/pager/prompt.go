@@ -19,6 +19,8 @@ import (
 const (
 	noteNotFound = "Pattern not found"
 	noteInvalid  = "Invalid pattern: "
+	// noteNoMatch is for a search a parent set, which is no failure.
+	noteNoMatch = "no match in preview"
 )
 
 // promptKeys returns the keys of the search prompt: only those of keys'
