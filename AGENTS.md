@@ -201,6 +201,10 @@ issue, pull request, release, Actions and History modals) follows one rule:
   flip between the list and the preview of the focused pane, and do nothing
   when it has no preview.
 - Backspace drops a user zoom first.
+- `z` zooms a pane and `Z` maximizes the modal. Nothing zooms below the pane.
+- In a split a preview is just a preview: J/K scroll it from the list, j/k
+  scroll it with preview focus, and Tab switches focus. There is no `v` key.
+- The narrow and zoomed layouts show no preview, by design.
 
 The state lives in `pkg/bubbles/panes` as the key-agnostic `Controller`. A new
 host uses it, and never mutates `Nav` or `Zoom` directly. Help and hints list
