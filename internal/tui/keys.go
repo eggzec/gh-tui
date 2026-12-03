@@ -198,8 +198,11 @@ func (k KeyMap) state(m *Model) KeyMap {
 	k.FindFile.SetEnabled(k.FindFile.Enabled() && m.fileFinder() != nil)
 	k.Owner.SetEnabled(k.Owner.Enabled() && m.selectedOwner() != "")
 	k.Repo.SetEnabled(k.Repo.Enabled() && m.selectedRepo() != core.RepoRef{})
-	k.Zoom.SetEnabled(k.Zoom.Enabled() && m.canZoom())
-	if m.canZoom() && m.zoomed() {
+	// A modal takes the zoom key for its own panes, so the screen's row would
+	// list a key that does nothing there.
+	atScreen := m.modals.Top() == nil
+	k.Zoom.SetEnabled(k.Zoom.Enabled() && m.canZoom() && atScreen)
+	if m.canZoom() && m.zoomed() && atScreen {
 		k.Zoom.SetHelp(k.Zoom.Help().Key, "unzoom")
 	}
 	k.DividerLeft.SetEnabled(k.DividerLeft.Enabled() && m.canDivide())

@@ -148,6 +148,21 @@ func TestHelpFilter(t *testing.T) {
 	}
 }
 
+// TestHelpZoomBehindModal checks that the screen's zoom row is off while a
+// modal is open, since the modal takes the key for its own panes.
+func TestHelpZoomBehindModal(t *testing.T) {
+	t.Parallel()
+	m, _ := newTestApp(t)
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 50})
+	if !m.keys.state(m).Zoom.Enabled() {
+		t.Fatal("zoom should be on at the screen")
+	}
+	run(m, ui.OpenModal(&fakeModal{title: "Modal"}))
+	if m.keys.state(m).Zoom.Enabled() {
+		t.Error("the screen's zoom row is on behind a modal")
+	}
+}
+
 // TestHelpCapture checks that tab captures keys to find what they do,
 // even keys that would act, but ctrl+c, which still quits.
 func TestHelpCapture(t *testing.T) {
