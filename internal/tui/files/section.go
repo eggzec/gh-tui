@@ -58,8 +58,6 @@ type Section struct {
 	warned bool
 	// voice words the errors of the tree and the finder.
 	voice ui.Voice
-	// editor is the editor the preview opens a file in, if set.
-	editor string
 	// rawMarkdown shows markdown files as their source, rather than
 	// rendered, from the next preview on: files.markdown.
 	rawMarkdown bool
@@ -298,6 +296,9 @@ func (s *Section) update(msg tea.Msg) tea.Cmd {
 	case ui.OpenFileMsg:
 		return s.previewFile(msg)
 	case tea.KeyPressMsg:
+		if s.Capturing() {
+			return s.peek.view.Press(msg)
+		}
 		if cmd, ok := s.press(msg); ok {
 			return cmd
 		}
@@ -320,6 +321,10 @@ func (s *Section) press(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		return s.refresh(), true
 	case s.ref != "" && keymap.Matches(msg, s.keys.ResetBase):
 		return ui.ResetBase(s.repo), true
+	case s.peekShown() && keymap.Matches(msg, s.keys.ScrollOtherDown):
+		return s.peek.view.Scroll(true), true
+	case s.peekShown() && keymap.Matches(msg, s.keys.ScrollOtherUp):
+		return s.peek.view.Scroll(false), true
 	case keymap.Matches(msg, s.keys.Tree.Expand):
 		// Opening a fold is the tree's, but a file has none: it opens.
 		if n, ok := s.tree.Selected(); ok && !n.Branch {
@@ -414,7 +419,7 @@ func (s *Section) open(e core.TreeEntry, over ui.Modal) tea.Cmd {
 	s.opened(e.Path)
 	q := s.blobQuery(e)
 	s.ahead.Opened(q)
-	p := newPreview(s.ctx, s.svc, s.host, s.repo, s.ref, e, s.rawKeys, s.voice, s.editor, s.icons, s.images, s.rawMarkdown)
+	p := newPreview(s.ctx, s.svc, s.host, s.repo, s.ref, e, s.rawKeys, s.voice, s.icons, s.images, s.rawMarkdown)
 	p.md.setLinks(s.links, p.pager)
 	// The load starts only once the modal is open, and not at all if the open
 	// is refused.
@@ -476,7 +481,7 @@ func (s *Section) previewFile(msg ui.OpenFileMsg) tea.Cmd {
 	}
 	e := core.TreeEntry{Path: msg.Path, Name: path.Base(msg.Path), Type: core.EntryBlob, Mode: "100644", SHA: msg.SHA}
 	raw := s.rawMarkdown || len(msg.Terms) > 0 || msg.Line > 0
-	p := newPreview(s.ctx, s.svc, s.host, msg.Repo, msg.Ref, e, s.rawKeys, s.voice, s.editor, s.icons, s.images, raw)
+	p := newPreview(s.ctx, s.svc, s.host, msg.Repo, msg.Ref, e, s.rawKeys, s.voice, s.icons, s.images, raw)
 	p.md.setLinks(s.links, p.pager)
 	p.terms, p.line = msg.Terms, msg.Line
 	return ui.OpenModalLoading(p, nil, p.load())
@@ -549,6 +554,9 @@ func (s *Section) KeyLayers() []keyhelp.Layer {
 	}
 	k := s.keys
 	k.ResetBase.SetEnabled(k.ResetBase.Enabled() && s.ref != "")
+	shown := s.peekShown()
+	k.ScrollOtherDown.SetEnabled(k.ScrollOtherDown.Enabled() && shown)
+	k.ScrollOtherUp.SetEnabled(k.ScrollOtherUp.Enabled() && shown)
 	own := keyhelp.Layer{Bindings: k.own(), Short: k.own()}
 	moves := keyhelp.FromHelp("", k.Tree, false)
 	if s.tree == nil {

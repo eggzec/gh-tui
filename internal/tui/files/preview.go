@@ -83,16 +83,16 @@ type blobMsg struct {
 
 // newPreview returns a preview of e, a file of repo at ref, whose page
 // is on host, which words what went wrong with v, takes its keys from
-// keys, opens the file in editor, if set, and marks a failed load with the
+// keys, and marks a failed load with the
 // error glyph of ic. It draws an image file with images, where the
 // terminal shows them, and shows a markdown file rendered unless raw is
 // set. Its load runs under ctx until it closes.
-func newPreview(ctx context.Context, svc Service, host string, repo core.RepoRef, ref string, e core.TreeEntry, keys config.Keymap, v ui.Voice, editor string, ic ui.Icons, images *ui.Images, raw bool) *preview {
+func newPreview(ctx context.Context, svc Service, host string, repo core.RepoRef, ref string, e core.TreeEntry, keys config.Keymap, v ui.Voice, ic ui.Icons, images *ui.Images, raw bool) *preview {
 	ctx, cancel := context.WithCancel(ctx)
 	// The preview loads the file once.
 	v.Retry = key.Binding{}
 	pg := pager.New(pager.WithKeyMap(pager.NewKeyMap(ui.In(keys, "preview"))),
-		pager.WithErrorText(fileErrorText(repo, v)), pager.WithEditor(editor), pager.WithResizeRest(resizeRest),
+		pager.WithErrorText(fileErrorText(repo, v)), pager.WithResizeRest(resizeRest),
 		pager.WithRenderedNotes(renderedNumbersNote, renderedChopNote))
 	back := ui.In(keys, "preview").Binding("global.back", "back")
 	back.SetEnabled(false)

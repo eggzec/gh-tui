@@ -1024,6 +1024,8 @@ var idleRows = map[string]string{
 
 	"picker_normal toggle": "the fixture issue has no labels and the root wires no label source, so the issue labels picker has no row to tick",
 
+	"files scroll preview up": "the zoomed tree is reached with the preview at its top",
+
 	"actions pane left":  "the runs are the leftmost pane",
 	"actions pane right": "the log is the rightmost pane",
 

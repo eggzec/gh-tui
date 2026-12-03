@@ -50,9 +50,10 @@ func (s *Section) newPeek() *peek {
 	p := &peek{}
 	pg := pager.New(pager.WithKeyMap(pager.NewKeyMap(ui.In(s.rawKeys, "preview"))),
 		pager.WithRenderedNotes(renderedNumbersNote, renderedChopNote))
-	// The peek only scrolls: every other key of the pager stays with the app.
+	// The peek scrolls and finds like the preview of a file; the keys that
+	// leave a pager stay with the app.
 	km := pg.KeyMap()
-	for _, b := range []*key.Binding{&km.Search, &km.Filter, &km.Option, &km.Next, &km.Prev, &km.Edit, &km.Quit, &km.Dismiss} {
+	for _, b := range []*key.Binding{&km.Edit, &km.Quit, &km.Dismiss} {
 		b.SetEnabled(false)
 	}
 	pg.SetKeyMap(km)
@@ -123,7 +124,19 @@ func (s *Section) SetPreviewFocus(focused bool) {
 	}
 }
 
-// PreviewKey implements ui.Splitter. The pager scrolls the peek with its keys.
+// peekShown reports whether the peek has room on screen.
+func (s *Section) peekShown() bool {
+	return s.peek != nil && s.peek.w > 0 && s.peek.h > 0
+}
+
+// Capturing implements ui.Capturer: the peek's prompt, a find or a filter
+// typed, takes every key.
+func (s *Section) Capturing() bool {
+	return s.peekFocus && s.peekShown() && s.peek.view.Capturing()
+}
+
+// PreviewKey implements ui.Splitter. The pager scrolls and finds in the peek
+// with its keys.
 func (s *Section) PreviewKey(msg tea.KeyPressMsg) tea.Cmd {
 	p := s.peek
 	if p == nil || p.w == 0 || p.h == 0 {

@@ -33,6 +33,8 @@ Repository
 Files
   refresh | r | r | on
   back to head | H | H | off
+  scroll preview down | J | J | off
+  scroll preview up | K | K | off
   up | up k | ↑/k | on
   down | down j | ↓/j | on
   page up | ctrl+b pgup | ^b/pgup | on

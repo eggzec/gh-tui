@@ -758,6 +758,9 @@ keys:
     # Show the files at the head of the default branch again, after
     # history's base chose another one.
     reset_base: [H]
+    # In the zoomed tree, scroll the preview beside it.
+    scroll_other_down: [J]
+    scroll_other_up: [K]
   # Repository: the pull requests.
   pulls:
     expand: [right, l]
@@ -1205,7 +1208,8 @@ keys:
     quick_filter: ["&"]
     next_match: [n]
     prev_match: [N]
-    edit: [v]
+    # The pager reads this action, but a preview of a file has no editor key.
+    edit: []
   # The text that :config and :images show.
   text:
     up: [up, k]
