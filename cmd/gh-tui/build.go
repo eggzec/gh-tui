@@ -301,7 +301,7 @@ func build(ctx context.Context, file *config.File, logLevel, hostname, user, log
 	links := ui.NewAutolinks(autolinkSvc, webHost)
 	fileOpts := []files.Option{
 		files.WithIcons(icons), files.WithFinderPreview(cfg.Files.Finder.Preview), files.WithMarkdown(cfg.Files.Markdown),
-		files.WithHost(webHost), files.WithVoice(voice), files.WithEditor(cfg.Editor),
+		files.WithHost(webHost), files.WithVoice(voice),
 		files.WithPrefetch(cfg.Prefetch, cfg.Files.Preview.MaxSize), files.WithSlots(slots), files.WithImages(pics),
 		files.WithAutolinks(links),
 	}

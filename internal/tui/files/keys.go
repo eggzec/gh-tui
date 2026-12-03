@@ -14,6 +14,10 @@ type KeyMap struct {
 	// ResetBase shows the head of the default branch again, once the
 	// files show another base.
 	ResetBase key.Binding
+	// ScrollOtherDown and ScrollOtherUp scroll the preview beside the zoomed
+	// tree, which has not the focus.
+	ScrollOtherDown key.Binding
+	ScrollOtherUp   key.Binding
 	// Tree moves through the files and expands directories.
 	Tree treeview.KeyMap
 }
@@ -31,13 +35,16 @@ func newKeyMap(keys config.Keymap) KeyMap {
 		Refresh:   files.Binding("global.refresh", "refresh"),
 		ResetBase: files.Binding("reset_base", "back to head"),
 		Tree:      tk,
+
+		ScrollOtherDown: files.Binding("scroll_other_down", "scroll preview down"),
+		ScrollOtherUp:   files.Binding("scroll_other_up", "scroll preview up"),
 	}
 }
 
 // own returns the keys of the section itself, in the order it matches
 // them.
 func (k KeyMap) own() []key.Binding {
-	return []key.Binding{k.Refresh, k.ResetBase}
+	return []key.Binding{k.Refresh, k.ResetBase, k.ScrollOtherDown, k.ScrollOtherUp}
 }
 
 // ShortHelp returns the bindings for the short help view.

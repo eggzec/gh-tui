@@ -60,12 +60,6 @@ func WithVoice(v ui.Voice) Option {
 	return func(s *Section) { s.voice = v }
 }
 
-// WithEditor sets the command of the editor that the preview opens a file
-// in, before $VISUAL and $EDITOR, as pager.WithEditor takes it.
-func WithEditor(cmd string) Option {
-	return func(s *Section) { s.editor = cmd }
-}
-
 // WithImages draws the image files the preview opens with i, where the
 // terminal shows images. Without it, the preview shows what it shows of
 // any other file that isn't text.

@@ -233,10 +233,10 @@ func TestPreviewClose(t *testing.T) {
 func TestPreviewIgnoresOtherResults(t *testing.T) {
 	f := sampleFake()
 	e := f.trees[treeKey(ghTUI, "")].Entries[rowAgents]
-	p := newPreview(t.Context(), f, "", ghTUI, "", e, config.Default().Keys, ui.Voice{}, "", ui.NewIcons(""), nil, false)
+	p := newPreview(t.Context(), f, "", ghTUI, "", e, config.Default().Keys, ui.Voice{}, ui.NewIcons(""), nil, false)
 	p.SetSize(40, 4)
 	_ = p.load()
-	other := newPreview(t.Context(), f, "", ghTUI, "", e, config.Default().Keys, ui.Voice{}, "", ui.NewIcons(""), nil, false)
+	other := newPreview(t.Context(), f, "", ghTUI, "", e, config.Default().Keys, ui.Voice{}, ui.NewIcons(""), nil, false)
 	_ = p.Update(blobMsg{id: other.pager.ID(), err: errNoTree})
 	if cmd := p.Update(pager.CloseMsg{ID: other.pager.ID()}); cmd != nil {
 		t.Error("the close of another pager closed the preview")
@@ -472,7 +472,7 @@ func TestPreviewKeysFollowTheConfig(t *testing.T) {
 	keys := config.Default().Keys
 	keys.Set("preview.page_down", []string{"x"})
 	e := sampleFake().trees[treeKey(ghTUI, "")].Entries[rowAgents]
-	p := newPreview(t.Context(), sampleFake(), "", ghTUI, "", e, keys, ui.Voice{}, "", ui.NewIcons(""), nil, false)
+	p := newPreview(t.Context(), sampleFake(), "", ghTUI, "", e, keys, ui.Voice{}, ui.NewIcons(""), nil, false)
 	p.SetSize(40, 6)
 	_ = p.pager.SetContent("long.txt", strings.Repeat("line\n", 100))
 	status := func() string {
