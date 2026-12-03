@@ -2,7 +2,6 @@ package search
 
 import (
 	"errors"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -46,24 +45,8 @@ func (s *Section) codeBody(h core.CodeHit) previewBody {
 	default:
 		b.key += " loaded"
 		b.text = func() string { return e.text }
-		b.line = firstMatchLine(e.text, s.text)
 	}
 	return b
-}
-
-// firstMatchLine returns the number of the first line of text that holds query,
-// ignoring case, or 1 if none does.
-func firstMatchLine(text, query string) int {
-	if query == "" {
-		return 1
-	}
-	query = strings.ToLower(query)
-	for i, line := range strings.Split(text, "\n") {
-		if strings.Contains(strings.ToLower(line), query) {
-			return i + 1
-		}
-	}
-	return 1
 }
 
 // readCode returns the read of the file of h, unless it needs none or was

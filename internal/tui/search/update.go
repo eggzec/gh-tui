@@ -87,9 +87,7 @@ func (s *Section) update(msg tea.Msg) tea.Cmd {
 	}
 	cmds := make([]tea.Cmd, 0, len(s.hits)+3)
 	if _, ok := msg.(pager.CloseMsg); !ok {
-		var cmd tea.Cmd
-		s.pv, cmd = s.pv.Update(msg)
-		cmds = append(cmds, cmd)
+		cmds = append(cmds, s.pv.Update(msg))
 		if s.itemOn {
 			// What the pager sends itself, such as the end of the editor.
 			cmds = append(cmds, s.item.Update(msg))

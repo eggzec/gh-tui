@@ -10,7 +10,6 @@ import (
 	"github.com/eggzec/gh-tui/internal/tui/itempreview"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 	"github.com/eggzec/gh-tui/pkg/bubbles/keyhelp"
-	"github.com/eggzec/gh-tui/pkg/bubbles/keymap"
 	"github.com/eggzec/gh-tui/pkg/bubbles/pager"
 )
 
@@ -102,9 +101,7 @@ func (s *Section) pvPress(msg tea.KeyPressMsg) tea.Cmd {
 	if s.itemOn {
 		return s.item.Press(msg)
 	}
-	var cmd tea.Cmd
-	s.pv, cmd = s.pv.Update(msg)
-	return cmd
+	return s.pv.Press(msg)
 }
 
 // pvFocus gives the keys to the pager of the preview that is on view, or takes
@@ -124,16 +121,7 @@ func (s *Section) pvScroll(down bool) tea.Cmd {
 	if s.itemOn {
 		return s.item.Scroll(down)
 	}
-	action := "up"
-	if down {
-		action = "down"
-	}
-	// The pager reads keys only while it has the focus.
-	s.pv.Focus()
-	var cmd tea.Cmd
-	s.pv, cmd = s.pv.Update(keymap.ActionPress(previewContext + "." + action))
-	s.pv.Blur()
-	return cmd
+	return s.pv.Scroll(down)
 }
 
 // pvView draws the pager of the preview.
@@ -141,7 +129,7 @@ func (s *Section) pvView() string {
 	if s.itemOn {
 		return s.item.Draw(s.pvW, s.pvH)
 	}
-	return s.pv.View()
+	return s.pv.Draw()
 }
 
 // pvSetSize sizes the pager of the preview.
@@ -157,7 +145,7 @@ func (s *Section) activePager() *pager.Model {
 	if s.itemOn {
 		return s.item.Pager()
 	}
-	return &s.pv
+	return s.pv.Pager()
 }
 
 // restartItems drops the reads of the item preview that are out, as the query

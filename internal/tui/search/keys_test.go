@@ -105,18 +105,18 @@ func TestScrollOtherFromResults(t *testing.T) {
 		t.Fatal("the search found no hit")
 	}
 	// A text longer than the pane, so that it scrolls.
-	run(t, s, s.pv.SetContent("long.txt", strings.Repeat("a line\n", 200)))
-	before := s.pv.View()
+	run(t, s, s.pv.Pager().SetContent("long.txt", strings.Repeat("a line\n", 200)))
+	before := s.pv.Draw()
 	press(t, s, "J")
 	if got := selectedHit(s); got != first {
 		t.Errorf("J moved the cursor to %s, want it on %s", got, first)
 	}
-	down := s.pv.View()
+	down := s.pv.Draw()
 	if down == before {
 		t.Error("J left the preview where it was, want it scrolled down")
 	}
 	press(t, s, "K")
-	if got := s.pv.View(); got != before {
+	if got := s.pv.Draw(); got != before {
 		t.Error("K didn't scroll the preview back up")
 	}
 	if s.preview {

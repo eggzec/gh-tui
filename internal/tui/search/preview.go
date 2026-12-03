@@ -34,9 +34,6 @@ type previewBody struct {
 	// message, when set, is shown as it is instead of text, such as for a
 	// file that is binary or too large.
 	message string
-	// line, when set, is the line the pager starts on, before it searches for
-	// find.
-	line int
 }
 
 // What the pager says of -N over a rendered body: its lines are rendered
@@ -198,7 +195,6 @@ func (s *Section) syncPreview() tea.Cmd {
 	}
 	s.leaveItem()
 	s.pvKey = p.key
-	var cmd tea.Cmd
 	switch {
 	case p.issue != nil:
 		head, body := p.issue()
@@ -206,22 +202,21 @@ func (s *Section) syncPreview() tea.Cmd {
 		if body != "" {
 			raw += "\n" + body + "\n"
 		}
-		s.pv.SetRendered(p.name, raw, s.markdownRender(head, body))
+		s.pv.Pager().SetRendered(p.name, raw, s.markdownRender(head, body))
+		return s.pv.SetHighlight(p.find...)
 	case p.message != "":
-		s.pv.SetMessage(p.name, p.message)
+		s.pv.Message(p.name, p.message)
+		return s.pv.SetHighlight(p.find...)
 	case p.text != nil:
-		cmd = s.pv.SetContent(p.name, p.text())
-		if p.line > 0 {
-			s.pv.GoToLine(p.line)
-		}
+		// The terms stay as the file replaces the fragments of its hit, and
+		// the first of them is shown, like the find of a pager.
+		s.pv.SetTerms(p.find...)
+		return s.pv.ShowText(p.name, p.text())
 	default:
 		// Nothing is selected, so nothing of the last hit may stay.
-		cmd = s.pv.SetContent("", "")
+		s.pv.SetTerms()
+		return s.pv.ShowText("", "")
 	}
-	if len(p.find) > 0 {
-		cmd = tea.Batch(cmd, s.pv.SetSearchAny(p.find...))
-	}
-	return cmd
 }
 
 // pressPreview handles a key in the preview: the keys that act on the result

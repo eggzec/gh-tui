@@ -25,7 +25,6 @@ import (
 	"github.com/eggzec/gh-tui/internal/tui/fileview"
 	"github.com/eggzec/gh-tui/internal/tui/itempreview"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
-	"github.com/eggzec/gh-tui/pkg/bubbles/pager"
 	"github.com/eggzec/gh-tui/pkg/markdown"
 	"github.com/eggzec/gh-tui/pkg/termtext"
 )
@@ -142,7 +141,7 @@ type Section struct {
 	preview bool
 	// pv shows the result under the cursor, and pvKey is what it was last
 	// filled with.
-	pv    pager.Model
+	pv    *fileview.View
 	pvKey string
 	// items reads issues and pull requests, which item shows while itemOn,
 	// instead of pv. pvW and pvH are the size of the preview.
@@ -272,7 +271,8 @@ func New(ctx context.Context, svc Service, keys config.Keymap, opts ...Option) *
 	if p := s.prefetch; p != nil {
 		s.setPrefetch(*p)
 	}
-	s.pv = newPager(s.keys)
+	s.pv = fileview.New(newPager(s.keys), fileview.WithKeyContext(previewContext),
+		fileview.WithIcons(func() ui.Icons { return s.icons }))
 	s.newItemPreview(keys)
 	s.input = textinput.New()
 	s.input.Prompt = ""
@@ -326,7 +326,7 @@ func (s *Section) SetTheme(t ui.Theme) {
 		s.md.SetStyle(t.Thread(s.icons).Markdown)
 		s.md.SetGlyphs(s.icons.Markdown)
 	}
-	s.pv.Rerender()
+	s.pv.Pager().Rerender()
 	s.spin.Style = t.Accent
 	s.spin.Spinner = s.icons.SpinnerOr(spinner.MiniDot)
 	for _, l := range s.hits {

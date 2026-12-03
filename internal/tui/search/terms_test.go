@@ -39,17 +39,17 @@ func TestQueryTerms(t *testing.T) {
 func TestPreviewMissIsQuiet(t *testing.T) {
 	t.Parallel()
 	s := newSection(t, newFake(), 140, 40)
-	s.pv.SetContent("#850", "Nothing relevant here.\nA summary of the issue.")
-	s.pv.SetSearchAny(queryTerms("zebra quokka is:open")...)
-	if got := s.pv.Note(); got != "no match in preview" {
+	s.pv.Pager().SetContent("#850", "Nothing relevant here.\nA summary of the issue.")
+	s.pv.Pager().SetSearchAny(queryTerms("zebra quokka is:open")...)
+	if got := s.pv.Pager().Note(); got != "no match in preview" {
 		t.Errorf("note = %q, want the quiet note", got)
 	}
-	s.pv.SetSearchAny(queryTerms("summary is:open")...)
-	if s.pv.Matches() != 1 {
-		t.Errorf("matches = %d, want 1 for a lowercase term", s.pv.Matches())
+	s.pv.Pager().SetSearchAny(queryTerms("summary is:open")...)
+	if s.pv.Pager().Matches() != 1 {
+		t.Errorf("matches = %d, want 1 for a lowercase term", s.pv.Pager().Matches())
 	}
-	s.pv.SetSearchAny(queryTerms("SUMMARY is:open")...)
-	if s.pv.Matches() != 0 {
-		t.Errorf("matches = %d, want 0 for a term with capitals in another case", s.pv.Matches())
+	s.pv.Pager().SetSearchAny(queryTerms("SUMMARY is:open")...)
+	if s.pv.Pager().Matches() != 0 {
+		t.Errorf("matches = %d, want 0 for a term with capitals in another case", s.pv.Pager().Matches())
 	}
 }
