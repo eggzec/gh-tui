@@ -10,6 +10,7 @@ import (
 
 	"github.com/eggzec/gh-tui/internal/core"
 	filesvc "github.com/eggzec/gh-tui/internal/service/files"
+	"github.com/eggzec/gh-tui/internal/tui/fileview"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 	"github.com/eggzec/gh-tui/pkg/bubbles/pager"
 )
@@ -199,7 +200,7 @@ func (s *Section) syncPeek(why peekSync) {
 		p.img.clear()
 		// The highlight fill returns is CPU only, no I/O: the peek queues it
 		// for the app to run, and draws the text plain until it lands.
-		p.cmd, _ = fill(&p.pager, e, b, nil, s.icons, p.rendering())
+		p.cmd, _ = fileview.Fill(&p.pager, e, b, nil, s.icons, p.rendering())
 	case e.Size > s.prefetch.cursorMax && !e.Symlink():
 		p.clear(e.Path, ui.TooLargeText(e.Path, core.ErrTooLarge))
 	default:

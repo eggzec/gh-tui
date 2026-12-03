@@ -16,11 +16,11 @@ import (
 	"github.com/eggzec/gh-tui/internal/core"
 	"github.com/eggzec/gh-tui/internal/obs"
 	filesvc "github.com/eggzec/gh-tui/internal/service/files"
+	"github.com/eggzec/gh-tui/internal/tui/fileview"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 	"github.com/eggzec/gh-tui/pkg/bubbles/confirm"
 	"github.com/eggzec/gh-tui/pkg/bubbles/keyhelp"
 	"github.com/eggzec/gh-tui/pkg/bubbles/pager"
-	"github.com/eggzec/gh-tui/pkg/termtext"
 )
 
 // resizeRest is how long rendered markdown waits at a new width, as the
@@ -246,7 +246,7 @@ func (p *preview) draw() tea.Cmd {
 		}
 		return nil
 	}
-	cmd, ok := fill(&p.pager, p.entry, p.img.blob, p.failed, p.icons, p.rendering())
+	cmd, ok := fileview.Fill(&p.pager, p.entry, p.img.blob, p.failed, p.icons, p.rendering())
 	p.message = !ok
 	cmd = tea.Batch(cmd, p.md.lookUp())
 	if ok {
@@ -259,11 +259,11 @@ func (p *preview) draw() tea.Cmd {
 
 // rendering returns what renders the file, if it is markdown shown
 // rendered, or nil.
-func (p *preview) rendering() *markdownView {
+func (p *preview) rendering() func(name, src string) pager.Render {
 	if p.raw {
 		return nil
 	}
-	return &p.md
+	return p.md.render
 }
 
 // Raw implements ui.Sourced: whether the preview shows the source of a
@@ -275,7 +275,7 @@ func (p *preview) Raw() (raw, ok bool) {
 // renders reports whether the preview shows a markdown file, which it can
 // show rendered or as its source.
 func (p *preview) renders() bool {
-	return p.loaded && p.failed == nil && !p.img.blob.Binary && !p.entry.Symlink() && markdownFile(p.entry.Path)
+	return p.loaded && p.failed == nil && !p.img.blob.Binary && !p.entry.Symlink() && fileview.Markdown(p.entry.Path)
 }
 
 // SetRaw implements ui.Sourced: it shows the source of the markdown file
@@ -287,7 +287,7 @@ func (p *preview) SetRaw(raw bool) tea.Cmd {
 	}
 	p.raw = raw
 	query := p.pager.Query()
-	cmd, _ := fill(&p.pager, p.entry, p.img.blob, nil, p.icons, p.rendering())
+	cmd, _ := fileview.Fill(&p.pager, p.entry, p.img.blob, nil, p.icons, p.rendering())
 	return tea.Batch(cmd, p.pager.SetSearch(query), p.md.lookUp())
 }
 
@@ -303,32 +303,6 @@ func (p *preview) Selected() (ui.Selection, bool) {
 		sel.SHA = p.ref
 	}
 	return sel, true
-}
-
-// fill puts the content of the file of e in pg, or why it isn't shown,
-// in the words of ic. A markdown file shows rendered by md, unless md is
-// nil. It reports whether it put the content, and returns the command that
-// highlights it.
-func fill(pg *pager.Model, e core.TreeEntry, b core.Blob, err error, ic ui.Icons, md *markdownView) (tea.Cmd, bool) {
-	name := e.Path
-	switch {
-	case errors.Is(err, core.ErrTooLarge):
-		pg.SetMessage(name, ui.TooLargeText(name, err))
-	case err != nil:
-		pg.SetError(name, err)
-	case b.Binary:
-		pg.SetMessage(name, "Binary file, not shown")
-	case e.Symlink():
-		// The blob of a link holds its target.
-		pg.SetMessage(name, "Symbolic link "+ic.Arrow+" "+string(b.Content))
-	case md != nil && markdownFile(e.Path):
-		// Decoded as the pager decodes text, such as a README in Latin-1.
-		pg.SetRendered(name, string(b.Content), md.render(e.Path, termtext.Decode(string(b.Content))))
-		return nil, true
-	default:
-		return pg.SetContent(name, string(b.Content)), true
-	}
-	return nil, false
 }
 
 // Title returns the path of the file.
@@ -353,7 +327,7 @@ func (p *preview) Update(msg tea.Msg) tea.Cmd {
 		if p.message {
 			// The message is drawn in the icons' words; a message has no
 			// place worth keeping, unlike the text of a file.
-			cmd, _ := fill(&p.pager, p.entry, p.img.blob, p.failed, p.icons, p.rendering())
+			cmd, _ := fileview.Fill(&p.pager, p.entry, p.img.blob, p.failed, p.icons, p.rendering())
 			return cmd
 		}
 		return nil

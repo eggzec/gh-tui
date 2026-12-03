@@ -22,6 +22,7 @@ import (
 	"github.com/eggzec/gh-tui/internal/obs"
 	"github.com/eggzec/gh-tui/internal/service/search"
 	"github.com/eggzec/gh-tui/internal/tui/details"
+	"github.com/eggzec/gh-tui/internal/tui/fileview"
 	"github.com/eggzec/gh-tui/internal/tui/itempreview"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 	"github.com/eggzec/gh-tui/pkg/bubbles/pager"
@@ -193,7 +194,7 @@ type Section struct {
 	previewer   PreviewReader
 	previewRows int
 	// codeReader reads the whole file of a code hit, kept in extras too.
-	codeReader CodeReader
+	codeReader fileview.Reader
 	extras     map[string]extra
 	loading    map[string]bool
 	// hits holds the results of each kind for text, made when the kind is

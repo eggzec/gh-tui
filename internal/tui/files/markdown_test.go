@@ -18,29 +18,6 @@ import (
 	"github.com/eggzec/gh-tui/internal/tui/ui/uitest"
 )
 
-func TestMarkdownFile(t *testing.T) {
-	for name, want := range map[string]bool{
-		"README.md":          true,
-		"docs/Guide.MD":      true,
-		"notes.markdown":     true,
-		"README":             true,
-		"sub/readme":         true,
-		"README.txt":         false,
-		"READMEFIRST":        false,
-		"main.go":            false,
-		"markdown":           false,
-		"docs/md":            false,
-		"CHANGELOG.mdx":      false,
-		".md":                true,
-		"archive.md.tar.gz":  false,
-		"dir.md/inside.json": false,
-	} {
-		if got := markdownFile(name); got != want {
-			t.Errorf("markdownFile(%q) = %v, want %v", name, got, want)
-		}
-	}
-}
-
 // sourced returns the top modal of h as a ui.Sourced.
 func sourced(t *testing.T, h *host) ui.Sourced {
 	t.Helper()
