@@ -66,25 +66,37 @@ type fileImage struct {
 	cached bool
 }
 
-// set takes the file the pager shows from now: e, whose content is b, or
+// Set takes the file the pager shows from now: e, whose content is b, or
 // which failed to load with err.
-func (fi *fileImage) set(e core.TreeEntry, b core.Blob, err error) {
+func (fi *fileImage) Set(e core.TreeEntry, b core.Blob, err error) {
 	fi.entry, fi.blob, fi.err = e, b, err
 	fi.on = err == nil && fi.images != nil && !e.Symlink() && imageFile(e.Path)
 	fi.shown, fi.pic, fi.end = shownNothing, nil, ui.ImageOff
 }
 
-// clear forgets the file, for a pager that shows something else.
-func (fi *fileImage) clear() {
-	fi.set(core.TreeEntry{}, core.Blob{}, nil)
+// File returns the file Set took: its entry, its content and why it failed
+// to load.
+func (fi *fileImage) File() (core.TreeEntry, core.Blob, error) {
+	return fi.entry, fi.blob, fi.err
+}
+
+// Draws reports whether e is an image file that the terminal shows, so its
+// owner reads it although its name says it is binary.
+func (fi *fileImage) Draws(e core.TreeEntry) bool {
+	return !e.Symlink() && imageFile(e.Path) && fi.images.Drawing()
+}
+
+// Clear forgets the file, for a pager that shows something else.
+func (fi *fileImage) Clear() {
+	fi.Set(core.TreeEntry{}, core.Blob{}, nil)
 	fi.shown = shownText
 }
 
-// draw shows the file in pg as its image, or says the image is on its
+// Draw shows the file in pg as its image, or says the image is on its
 // way, and reports whether pg must show the file as it shows any file
 // instead, which it does only when what it shows changes, so drawing
 // again keeps the place in the text.
-func (fi *fileImage) draw(pg *pager.Model) (text bool) {
+func (fi *fileImage) Draw(pg *pager.Model) (text bool) {
 	rows, st := fi.rows(pg)
 	want := shownText
 	switch st {
@@ -120,11 +132,11 @@ func (fi *fileImage) draw(pg *pager.Model) (text bool) {
 	return false
 }
 
-// redraw draws the file again, as draw does, if it is an image file, as
+// Redraw draws the file again, as draw does, if it is an image file, as
 // when the images or the pager's size changed. A file shown as text stays
 // as it is, since its text is the pager's.
-func (fi *fileImage) redraw(pg *pager.Model) (text bool) {
-	return fi.on && fi.draw(pg)
+func (fi *fileImage) Redraw(pg *pager.Model) (text bool) {
+	return fi.on && fi.Draw(pg)
 }
 
 // rows returns the lines of the image of the file, fitted to the room
@@ -150,9 +162,9 @@ func (fi *fileImage) rows(pg *pager.Model) ([]string, ui.ImageState) {
 	return fi.images.Fit(src, ui.ImageSize{Cols: w, Rows: h})
 }
 
-// view renders pg, or the image above its status line. The lines of the
+// View renders pg, or the image above its status line. The lines of the
 // image reach the terminal as they are, in no style.
-func (fi *fileImage) view(pg *pager.Model) string {
+func (fi *fileImage) View(pg *pager.Model) string {
 	v := pg.View()
 	if fi.shown != shownImage {
 		return v
