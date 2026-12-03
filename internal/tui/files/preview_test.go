@@ -1,6 +1,7 @@
 package files
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -315,6 +316,88 @@ func TestPreviewFileMarksEachTerm(t *testing.T) {
 		if got := p.pager.Matches(); got != tt.want {
 			t.Errorf("%v: %d matches, want %d", tt.terms, got, tt.want)
 		}
+	}
+}
+
+// A file over the warning limit is asked about, so its preview words the
+// limit as the question does and not as a view that doesn't ask.
+func TestPreviewWarnLimitWords(t *testing.T) {
+	const anyway = "Open it to load it anyway."
+	f := sampleFake()
+	readme := file("README with spaces.md", 3_000)
+	f.blobErrs[readme.SHA] = &core.TooLargeError{Size: 3_000, Limit: 1_000, Warn: true}
+	h := newHost(newSection(t, f, 80, 12))
+	h.run(func() tea.Msg { return ui.OpenFileMsg{Repo: ghTUI, Path: readme.Path, SHA: readme.SHA} })
+	if _, ok := h.top().(*ui.ConfirmModal); !ok {
+		t.Fatalf("the warn limit opened %v, want the question", h.top())
+	}
+	p, ok := h.modals[0].(*preview)
+	if !ok {
+		t.Fatalf("under the question is %v, want the preview", h.modals[0])
+	}
+	if got := ansi.Strip(p.View()); !strings.Contains(got, "warning") || strings.Contains(got, anyway) {
+		t.Errorf("the preview says %q, want the limit without %q", got, anyway)
+	}
+	h.run(func() tea.Msg { return ui.SettingsMsg{Config: config.Config{}} })
+	if got := ansi.Strip(p.View()); strings.Contains(got, anyway) {
+		t.Errorf("after a settings change the preview says %q", got)
+	}
+}
+
+// Yes on the question reads the file again, and a settings change while it
+// loads leaves the loading line alone.
+func TestPreviewSettingsWhileReloading(t *testing.T) {
+	f := sampleFake()
+	readme := file("README with spaces.md", 3_000)
+	f.blobErrs[readme.SHA] = &core.TooLargeError{Size: 3_000, Limit: 1_000, Warn: true}
+	h := newHost(newSection(t, f, 80, 12))
+	h.run(func() tea.Msg { return ui.OpenFileMsg{Repo: ghTUI, Path: readme.Path, SHA: readme.SHA} })
+	p := h.modals[0].(*preview)
+	h.top().Update(press("y"))
+	if p.failed != nil {
+		t.Fatalf("the reload keeps the error %v", p.failed)
+	}
+	h.run(func() tea.Msg { return ui.SettingsMsg{Config: config.Config{}} })
+	if got := ansi.Strip(p.View()); strings.Contains(got, "warning") {
+		t.Errorf("the preview says %q while it reloads", got)
+	}
+}
+
+// The terms stay marked when the markdown goes rendered and raw again.
+func TestPreviewTermsAcrossRaw(t *testing.T) {
+	sha := file("AGENTS.md", 0).SHA
+	h := newHost(newSection(t, sampleFake(), 40, 12))
+	h.run(func() tea.Msg {
+		return ui.OpenFileMsg{Repo: ghTUI, Path: "AGENTS.md", SHA: sha, Terms: []string{"guidance"}}
+	})
+	p := h.top().(*preview)
+	if got := p.pager.Matches(); got != 1 {
+		t.Fatalf("%d matches before the toggle, want 1", got)
+	}
+	for _, raw := range []bool{false, true} {
+		h.run(p.SetRaw(raw))
+		if got := p.pager.Matches(); got != 1 || p.pager.Query() != "guidance" {
+			t.Errorf("raw=%v: %d matches of %q, want 1 of \"guidance\"", raw, got, p.pager.Query())
+		}
+	}
+}
+
+// The preview opens on the first line with a term, not at the top.
+func TestPreviewOpensOnFirstMatch(t *testing.T) {
+	var sb strings.Builder
+	for i := range 60 {
+		fmt.Fprintf(&sb, "line %d\n", i)
+	}
+	sb.WriteString("a Needle here\n")
+	f := sampleFake()
+	long := file("long.txt", 0)
+	f.addBlob(long, sb.String())
+	h := newHost(newSection(t, f, 40, 12))
+	h.run(func() tea.Msg {
+		return ui.OpenFileMsg{Repo: ghTUI, Path: long.Path, SHA: long.SHA, Terms: []string{"needle"}}
+	})
+	if got := h.modal(); !strings.Contains(got, "Needle") || strings.Contains(got, "line 0") {
+		t.Errorf("the preview opens on:\n%s\nwant the line with Needle", got)
 	}
 }
 

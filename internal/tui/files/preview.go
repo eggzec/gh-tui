@@ -215,7 +215,7 @@ func walkEntry(tree func(filesvc.TreeQuery) (core.Tree, error), repo core.RepoRe
 // show puts the content, or why it isn't shown, in the preview.
 func (p *preview) show(b core.Blob, err error) tea.Cmd {
 	p.failed, p.loaded = err, true
-	cmd := p.view.Show(p.entry, b, err)
+	cmd := p.display(b, err)
 	if p.text() {
 		// The search starts from the line, if there is one.
 		p.view.GoToLine(p.line)
@@ -227,11 +227,23 @@ func (p *preview) show(b core.Blob, err error) tea.Cmd {
 	return cmd
 }
 
+// display shows the file, or why it isn't shown. A file over the warning
+// limit is worded as the question asks, not as a view that doesn't ask says,
+// since opening the file again does not load it.
+func (p *preview) display(b core.Blob, err error) tea.Cmd {
+	cmd := p.view.Show(p.entry, b, err)
+	if _, ok := ui.AskLoad(p.entry.Path, err); ok {
+		p.view.Message(p.entry.Path, ui.TooLargeText(p.entry.Path, err))
+	}
+	return cmd
+}
+
 // askLoad asks whether to load the file although it is over the warning
 // limit. Yes reads it again with the hard limit, for this file only.
 func (p *preview) askLoad(question string) tea.Cmd {
 	c := confirm.Ask{Question: question, Run: func() tea.Cmd {
 		p.limit = math.MaxInt64
+		p.failed = nil
 		return p.load()
 	}}
 	return ui.OpenConfirm(c, p.confirm, p.icons)
@@ -308,7 +320,7 @@ func (p *preview) Update(msg tea.Msg) tea.Cmd {
 		if p.loaded && !p.text() && p.img.shown == shownText {
 			// The message is drawn in the icons' words; a message has no
 			// place worth keeping, unlike the text of a file.
-			return p.view.Show(p.entry, p.img.blob, p.failed)
+			return p.display(p.img.blob, p.failed)
 		}
 		return nil
 	case ui.SyncMsg:
