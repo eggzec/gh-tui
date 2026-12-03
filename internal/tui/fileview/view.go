@@ -116,6 +116,10 @@ func (v *View) SetHighlight(terms ...string) tea.Cmd {
 	return v.pg.SetSearchAny(terms...)
 }
 
+// SetTerms sets the terms that Show and ShowText mark, without searching the
+// file shown now, for a host that is about to show another.
+func (v *View) SetTerms(terms ...string) { v.terms = terms }
+
 // Focus gives the view the keys; Blur takes them.
 func (v *View) Focus() { v.pg.Focus() }
 

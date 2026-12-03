@@ -50,7 +50,7 @@ func TestLeavingAnIssueReturnsToThePager(t *testing.T) {
 	if s.itemOn {
 		t.Errorf("a repository hit should use the pager again:\n%s", screen(s))
 	}
-	if s.activePager() != &s.pv {
+	if s.activePager() != s.pv.Pager() {
 		t.Error("the help should list the keys of the pager of the repository")
 	}
 }
@@ -136,7 +136,7 @@ func itemSection(t *testing.T, items *fakeItems, opts ...itempreview.Option) *Se
 
 func TestItemPreviewScrollsFromTheResults(t *testing.T) {
 	s := itemSection(t, &fakeItems{body: longBody()})
-	start, pvStart := s.item.Position(), s.pv.Position()
+	start, pvStart := s.item.Position(), s.pv.Pager().Position()
 	press(t, s, "J")
 	moved := s.item.Position()
 	if moved == start {
@@ -146,7 +146,7 @@ func TestItemPreviewScrollsFromTheResults(t *testing.T) {
 	if got := s.item.Position(); got != start {
 		t.Errorf("K should scroll the item preview back: %v, want %v", got, start)
 	}
-	if s.pv.Position() != pvStart {
+	if s.pv.Pager().Position() != pvStart {
 		t.Error("the pager of the other hits should not move")
 	}
 }
@@ -154,12 +154,12 @@ func TestItemPreviewScrollsFromTheResults(t *testing.T) {
 func TestItemPreviewTakesTheKeysWhenFocused(t *testing.T) {
 	s := itemSection(t, &fakeItems{body: longBody()})
 	press(t, s, "tab")
-	start, pvStart := s.item.Position(), s.pv.Position()
+	start, pvStart := s.item.Position(), s.pv.Pager().Position()
 	press(t, s, "j")
 	if s.item.Position() == start {
 		t.Errorf("j should scroll the item preview:\n%s", screen(s))
 	}
-	if got := s.pv.Position(); got != pvStart {
+	if got := s.pv.Pager().Position(); got != pvStart {
 		t.Errorf("the pager of the other hits moved to %+v", got)
 	}
 }

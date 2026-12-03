@@ -43,16 +43,47 @@ func codeSection(t *testing.T, b *blobs) *Section {
 	return s
 }
 
-func TestFirstMatchLine(t *testing.T) {
+func TestCodePreviewKeepsTheTermsWhenTheFileReplacesTheFragments(t *testing.T) {
 	t.Parallel()
-	text := "package x\n\nfunc Tea() {}\n"
-	for _, c := range []struct {
-		query string
-		want  int
-	}{{"tea", 3}, {"PACKAGE", 1}, {"absent", 1}, {"", 1}} {
-		if got := firstMatchLine(text, c.query); got != c.want {
-			t.Errorf("firstMatchLine(%q) = %d, want %d", c.query, got, c.want)
-		}
+	b := &blobs{files: map[string]core.Blob{"b1": {Content: []byte("package x\nvar a = 1\nfunc Tea() {}\n")}}}
+	s := newSection(t, newFake(), 140, 40, WithCodeReader(fileview.NewReader(b)))
+	typeText(t, s, "tea")
+	run(t, s, s.showKind(core.SearchCode))
+	// The fragments show at once, with the terms marked.
+	cmd := s.searchCode()
+	if got := s.pv.Pager().Query(); got != "" && got != "tea" {
+		t.Errorf("query = %q before the file", got)
+	}
+	run(t, s, cmd)
+	if !strings.Contains(s.pvKey, " loaded") {
+		t.Fatalf("pvKey = %q, want the loaded file", s.pvKey)
+	}
+	if got := s.pv.Pager().Query(); got != "tea" {
+		t.Errorf("the file lost the terms: query %q", got)
+	}
+}
+
+func TestCodePreviewMarksATermWithoutCapitalsInAnyCase(t *testing.T) {
+	t.Parallel()
+	b := &blobs{files: map[string]core.Blob{"b1": {Content: []byte("Tea\ntea\nTEA\nrun\n")}}}
+	s := newSection(t, newFake(), 140, 40, WithCodeReader(fileview.NewReader(b)))
+	typeText(t, s, "tea")
+	run(t, s, s.showKind(core.SearchCode))
+	run(t, s, s.searchCode())
+	// A term without a capital ignores case.
+	if got := s.pv.Pager().Matches(); got != 3 {
+		t.Errorf("matches = %d, want 3", got)
+	}
+}
+
+func TestCodePreviewHelpListsThePagerKeys(t *testing.T) {
+	t.Parallel()
+	s := codeSection(t, &blobs{})
+	if s.activePager() != s.pv.Pager() {
+		t.Error("the help does not read the pager of the code preview")
+	}
+	if len(s.previewLayer().Bindings) == 0 {
+		t.Error("the preview layer lists no keys")
 	}
 }
 
@@ -69,7 +100,7 @@ func TestCodePreviewShowsTheWholeFileAtTheFirstMatch(t *testing.T) {
 	if !strings.Contains(s.pvKey, " loaded") {
 		t.Fatalf("pvKey = %q, want the loaded file", s.pvKey)
 	}
-	if got := s.pv.Query(); got != "tea" {
+	if got := s.pv.Pager().Query(); got != "tea" {
 		t.Errorf("the pager search = %q, want the query", got)
 	}
 	if got := s.View(); !strings.Contains(ansi.Strip(got), "var teaTime = 1") {
