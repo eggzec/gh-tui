@@ -48,12 +48,12 @@ type peekAt struct {
 // newPeek returns the peek of s.
 func (s *Section) newPeek() *peek {
 	p := &peek{}
-	pg := pager.New(pager.WithKeyMap(pager.NewKeyMap(ui.In(s.rawKeys, "preview"))),
+	pg := pager.New(pager.WithKeyMap(pagerKeys(s.rawKeys)),
 		pager.WithRenderedNotes(renderedNumbersNote, renderedChopNote))
 	// The peek scrolls and finds like the preview of a file; the keys that
 	// leave a pager stay with the app.
 	km := pg.KeyMap()
-	for _, b := range []*key.Binding{&km.Edit, &km.Quit, &km.Dismiss} {
+	for _, b := range []*key.Binding{&km.Quit, &km.Dismiss} {
 		b.SetEnabled(false)
 	}
 	pg.SetKeyMap(km)

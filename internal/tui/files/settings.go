@@ -8,8 +8,9 @@ import (
 // configure keeps the settings of c that the section uses while it runs,
 // which the set command changed: the icons, which the theme the app sets
 // again after draws with, whether the finder shows a preview, which it
-// lays out with when it opens, how the next preview shows markdown files, and the reads
-// ahead, as WithPrefetch sets them, from the next move of a cursor.
+// lays out with when it opens, how the next preview shows markdown files,
+// and the reads ahead, as WithPrefetch sets them, from the next move of a
+// cursor.
 func (s *Section) configure(c config.Config) {
 	s.icons = ui.NewIcons(c.UI.Icons)
 	s.voice.Icons = &s.icons

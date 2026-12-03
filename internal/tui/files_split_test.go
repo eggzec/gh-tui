@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/exp/golden"
 
 	"github.com/eggzec/gh-tui/internal/tui/ui"
+	"github.com/eggzec/gh-tui/pkg/bubbles/keymap"
 )
 
 // zoomedFiles is the keys app with the files tree zoomed at the size, over
@@ -100,6 +101,28 @@ func TestFilesSplitFindCaptures(t *testing.T) {
 		tap(t, m, "tab")
 		if !m.splitShown() || !m.previewFocused() || !c.Capturing() {
 			t.Error("a typed key reached the app")
+		}
+	})
+}
+
+// A preview of a file has no editor: the press of the edit action, which
+// the command line sends, does nothing over it, whether or not a key is bound.
+func TestFilesPreviewHasNoEdit(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		m := wiredApp(t, brokenFiles{}, brokenIssues{}, brokenOwners{})
+		m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+		tap(t, m, "j")
+		tap(t, m, "enter")
+		if s := screenText(m); !strings.Contains(s, "Keys") {
+			t.Fatalf("the file did not open:\n%s", s)
+		}
+		msg := keymap.ActionPress("preview.edit")
+		if cmd := m.key(msg); cmd != nil {
+			t.Errorf("the edit action ran a command over a file: %T", cmd())
+		}
+		if s := screenText(m); strings.Contains(s, "No editor") {
+			t.Errorf("the edit action reached the pager:\n%s", s)
 		}
 	})
 }

@@ -81,17 +81,26 @@ type blobMsg struct {
 	err  error
 }
 
-// newPreview returns a preview of e, a file of repo at ref, whose page
-// is on host, which words what went wrong with v, takes its keys from
-// keys, and marks a failed load with the
-// error glyph of ic. It draws an image file with images, where the
-// terminal shows them, and shows a markdown file rendered unless raw is
-// set. Its load runs under ctx until it closes.
+// pagerKeys returns the keys of a pager that shows a file, which has no
+// editor key. The edit binding is dropped, not just unbound: a binding with
+// no keys still takes the press of its action, which the command line sends.
+func pagerKeys(keys config.Keymap) pager.KeyMap {
+	km := pager.NewKeyMap(ui.In(keys, "preview"))
+	km.Edit = key.Binding{}
+	return km
+}
+
+// newPreview returns a preview of e, a file of repo at ref, whose page is
+// on host, which words what went wrong with v, takes its keys from keys,
+// and marks a failed load with the error glyph of ic. It draws an image
+// file with images, where the terminal shows them, and shows a markdown
+// file rendered unless raw is set. Its load runs under ctx until it
+// closes.
 func newPreview(ctx context.Context, svc Service, host string, repo core.RepoRef, ref string, e core.TreeEntry, keys config.Keymap, v ui.Voice, ic ui.Icons, images *ui.Images, raw bool) *preview {
 	ctx, cancel := context.WithCancel(ctx)
 	// The preview loads the file once.
 	v.Retry = key.Binding{}
-	pg := pager.New(pager.WithKeyMap(pager.NewKeyMap(ui.In(keys, "preview"))),
+	pg := pager.New(pager.WithKeyMap(pagerKeys(keys)),
 		pager.WithErrorText(fileErrorText(repo, v)), pager.WithResizeRest(resizeRest),
 		pager.WithRenderedNotes(renderedNumbersNote, renderedChopNote))
 	back := ui.In(keys, "preview").Binding("global.back", "back")
