@@ -253,9 +253,10 @@ type OpenFileMsg struct {
 	// path, such as the head of a pull request: it costs a read of each
 	// directory on the way that isn't cached.
 	Ref string
-	// Find, if set, is searched for in the preview, which opens on its
-	// first match, such as the text a code search matched.
-	Find string
+	// Terms, if set, are marked in the preview, which opens on the first
+	// line with one, such as the words a code search looked for. Each is
+	// matched as it is, ignoring case unless it has a capital.
+	Terms []string
 	// Line, if set, is the line the preview opens on, counted from 1,
 	// such as the one an annotation points at.
 	Line int

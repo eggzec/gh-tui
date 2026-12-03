@@ -283,8 +283,6 @@ func TestOpen(t *testing.T) {
 		{"pull request", []string{"esc", "3", "down", "enter"}, []tea.Msg{ui.OpenPullMsg{Repo: bubbletea, Number: 1388}}},
 		{"pull request on its checks", []string{"esc", "3", "down", "C"}, []tea.Msg{ui.OpenPullMsg{Repo: bubbletea, Number: 1388, Checks: true}}},
 		{"no checks for an issue", []string{"esc", "2", "C"}, nil},
-		// The file opens over the page, on what matched.
-		{"file", []string{"esc", "4", "enter"}, []tea.Msg{ui.OpenFileMsg{Repo: bubbletea, Path: "tea.go", SHA: "b1", Find: "tea"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -297,23 +295,14 @@ func TestOpen(t *testing.T) {
 	}
 }
 
-func TestFirstMatch(t *testing.T) {
-	for _, tt := range []struct {
-		name string
-		hit  core.CodeHit
-		want string
-	}{
-		{"none", core.CodeHit{}, ""},
-		{"first", core.CodeHit{Fragments: []core.Fragment{{Text: "a Foo b bar", Matches: [][2]int{{2, 5}, {8, 11}}}}}, "Foo"},
-		{"one line", core.CodeHit{Fragments: []core.Fragment{{Text: "x foo\nbar", Matches: [][2]int{{2, 9}}}}}, "foo"},
-		{"skips blank and out of range", core.CodeHit{Fragments: []core.Fragment{
-			{Text: "  ", Matches: [][2]int{{0, 2}, {1, 9}}},
-			{Text: "then", Matches: [][2]int{{0, 4}}},
-		}}, "then"},
-	} {
-		if got := firstMatch(tt.hit); got != tt.want {
-			t.Errorf("%s: firstMatch = %q, want %q", tt.name, got, tt.want)
-		}
+// Enter on a code hit sends every term of the query, for the preview to mark.
+func TestOpenFileSendsAllTerms(t *testing.T) {
+	s := newSection(t, newFake(), 120, 30)
+	typeText(t, s, "tea Go lang:go")
+	got := press(t, s, "esc", "4", "down", "enter")
+	want := []tea.Msg{ui.OpenFileMsg{Repo: core.RepoRef{Owner: "cli", Name: "cli"}, Path: "pkg/cmd/tea/tea.go", SHA: "b2", Terms: []string{"tea", "Go"}}}
+	if !slices.EqualFunc(got, want, func(a, b tea.Msg) bool { return fmt.Sprint(a) == fmt.Sprint(b) }) {
+		t.Errorf("sent %v, want %v", got, want)
 	}
 }
 

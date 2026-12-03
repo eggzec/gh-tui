@@ -41,27 +41,23 @@ type preview struct {
 	entry core.TreeEntry
 	// back is off: the preview has no step before it, and takes the key so
 	// that it does nothing.
-	back  key.Binding
-	pager pager.Model
+	back key.Binding
+	// view shows the file, and pager is its pager.
+	view  *fileview.View
+	pager *pager.Model
 	// icons mark a failed load.
 	icons ui.Icons
-	// find is searched for once the content is shown. line is the line the
+	// terms are marked in the content once it is shown. line is the line the
 	// preview opens on, if set.
-	find string
-	line int
+	terms []string
+	line  int
 	// failed is why the file failed to load, or nil.
 	failed error
-	// img shows the file in the pager, as its image where it is an image
-	// file the terminal shows. loaded is set once the content arrived.
-	img    fileImage
+	// img draws the file as its image where it is an image file the
+	// terminal shows. loaded is set once the content arrived.
+	img    *fileImage
 	loaded bool
-	// message is set while the pager shows a message in place of the file,
-	// which is drawn in the icons' words and so drawn again when they change.
-	message bool
-	// raw shows a markdown file as its source, rather than rendered by
-	// md.
-	raw bool
-	md  markdownView
+	md     markdownView
 	// confirm answers the question whether to load a file over the warning
 	// limit, and limit is the limit the user agreed to for this file, 0 until
 	// then.
@@ -100,21 +96,23 @@ func newPreview(ctx context.Context, svc Service, host string, repo core.RepoRef
 		pager.WithRenderedNotes(renderedNumbersNote, renderedChopNote))
 	back := ui.In(keys, "preview").Binding("global.back", "back")
 	back.SetEnabled(false)
-	p := &preview{ctx: ctx, cancel: cancel, svc: svc, host: host, repo: repo, ref: ref, entry: e, back: back, pager: pg, icons: ic, raw: raw, confirm: confirm.NewKeyMap(ui.Lookup(keys, "confirm"))}
+	p := &preview{ctx: ctx, cancel: cancel, svc: svc, host: host, repo: repo, ref: ref, entry: e, back: back, icons: ic, confirm: confirm.NewKeyMap(ui.Lookup(keys, "confirm"))}
 	p.md.icons = ic
-	p.pager.SetReserve(p.md.extra)
+	pg.SetReserve(p.md.extra)
 	p.md.setFiles(ctx, svc, host, repo, ref, images)
-	p.img = fileImage{images: images, repo: repo, ellipsis: ic.Ellipsis}
-	p.pager.Focus()
+	p.img = &fileImage{images: images, repo: repo, ellipsis: ic.Ellipsis}
+	p.view = fileview.New(pg, fileview.WithImage(p.img),
+		fileview.WithMarkdown(fileview.Rendering{Render: p.md.render, LookUp: p.md.lookUp, Height: p.md.setHeight}),
+		fileview.WithIcons(func() ui.Icons { return p.icons }))
+	p.view.SetRaw(raw)
+	p.pager = p.view.Pager()
+	p.view.Focus()
 	return p
 }
 
 // load shows the content at once when it is cached, and fetches it
 // otherwise. A file known by its path alone is found first.
 func (p *preview) load() tea.Cmd {
-	// What the pager showed is gone, whether the load fills it again or
-	// shows the spinner meanwhile.
-	p.message = false
 	if p.entry.SHA == "" {
 		return p.findFile()
 	}
@@ -217,8 +215,12 @@ func walkEntry(tree func(filesvc.TreeQuery) (core.Tree, error), repo core.RepoRe
 // show puts the content, or why it isn't shown, in the preview.
 func (p *preview) show(b core.Blob, err error) tea.Cmd {
 	p.failed, p.loaded = err, true
-	p.img.Set(p.entry, b, err)
-	cmd := p.draw()
+	cmd := p.view.Show(p.entry, b, err)
+	if p.text() {
+		// The search starts from the line, if there is one.
+		p.view.GoToLine(p.line)
+		cmd = tea.Batch(cmd, p.view.SetHighlight(p.terms...))
+	}
 	if question, ok := ui.AskLoad(p.entry.Path, err); ok && p.limit == 0 {
 		return tea.Batch(cmd, p.askLoad(question))
 	}
@@ -235,41 +237,16 @@ func (p *preview) askLoad(question string) tea.Cmd {
 	return ui.OpenConfirm(c, p.confirm, p.icons)
 }
 
-// draw shows the file as an image while it is one the terminal shows, and
-// otherwise as the pager shows any file. The pager changes only when what
-// it shows does, so drawing again keeps the place in the text.
-func (p *preview) draw() tea.Cmd {
-	if !p.img.Draw(&p.pager) {
-		// The pager shows the file as it did, unless it shows an image now.
-		if p.img.shown != shownText {
-			p.message = false
-		}
-		return nil
-	}
-	cmd, ok := fileview.Fill(&p.pager, p.entry, p.img.blob, p.failed, p.icons, p.rendering())
-	p.message = !ok
-	cmd = tea.Batch(cmd, p.md.lookUp())
-	if ok {
-		// The search starts from the line, if there is one.
-		p.pager.GoToLine(p.line)
-		cmd = tea.Batch(cmd, p.pager.SetSearch(p.find))
-	}
-	return cmd
-}
-
-// rendering returns what renders the file, if it is markdown shown
-// rendered, or nil.
-func (p *preview) rendering() func(name, src string) pager.Render {
-	if p.raw {
-		return nil
-	}
-	return p.md.render
+// text reports whether the pager shows the content of the file, which the
+// terms mark, and not a message or an image.
+func (p *preview) text() bool {
+	return p.failed == nil && !p.img.blob.Binary && !p.entry.Symlink() && p.img.shown == shownText
 }
 
 // Raw implements ui.Sourced: whether the preview shows the source of a
 // markdown file, and whether it shows one at all.
 func (p *preview) Raw() (raw, ok bool) {
-	return p.raw, p.renders()
+	return p.view.Raw(), p.renders()
 }
 
 // renders reports whether the preview shows a markdown file, which it can
@@ -282,13 +259,17 @@ func (p *preview) renders() bool {
 // if raw is set, and the file rendered otherwise, from the top, with the
 // search shown carried over.
 func (p *preview) SetRaw(raw bool) tea.Cmd {
-	if !p.renders() || raw == p.raw {
+	if !p.renders() || raw == p.view.Raw() {
 		return nil
 	}
-	p.raw = raw
+	p.view.SetRaw(raw)
 	query := p.pager.Query()
-	cmd, _ := fileview.Fill(&p.pager, p.entry, p.img.blob, nil, p.icons, p.rendering())
-	return tea.Batch(cmd, p.pager.SetSearch(query), p.md.lookUp())
+	// Showing the file again marks the terms again.
+	cmd := p.view.Show(p.entry, p.img.blob, nil)
+	if query != "" && query != strings.Join(p.terms, " ") {
+		cmd = tea.Batch(cmd, p.pager.SetSearch(query))
+	}
+	return cmd
 }
 
 // Commands implements ui.Commanded: the file can be shown raw or
@@ -324,11 +305,10 @@ func (p *preview) Update(msg tea.Msg) tea.Cmd {
 	case ui.SettingsMsg:
 		msg.ReloadIcons(&p.icons)
 		p.img.ellipsis = p.icons.Ellipsis
-		if p.message {
+		if p.loaded && !p.text() && p.img.shown == shownText {
 			// The message is drawn in the icons' words; a message has no
 			// place worth keeping, unlike the text of a file.
-			cmd, _ := fileview.Fill(&p.pager, p.entry, p.img.blob, p.failed, p.icons, p.rendering())
-			return cmd
+			return p.view.Show(p.entry, p.img.blob, p.failed)
 		}
 		return nil
 	case ui.SyncMsg:
@@ -359,7 +339,7 @@ func (p *preview) Update(msg tea.Msg) tea.Cmd {
 		if p.md.stale() {
 			p.pager.Rerender()
 		}
-		return tea.Batch(p.draw(), p.md.lookUp())
+		return tea.Batch(p.view.Redraw(), p.md.lookUp())
 	case imageEntryMsg:
 		if !p.md.take(msg) {
 			return nil
@@ -383,9 +363,7 @@ func (p *preview) Update(msg tea.Msg) tea.Cmd {
 		p.failed = nil
 		return p.load()
 	}
-	var cmd tea.Cmd
-	p.pager, cmd = p.pager.Update(msg)
-	return cmd
+	return p.view.Update(msg)
 }
 
 // close ends the preview's reads and closes it, which shows the modal it was
@@ -397,27 +375,26 @@ func (p *preview) close() tea.Cmd {
 
 // View renders the pager, or the image above the pager's status line.
 func (p *preview) View() string {
-	return p.img.View(&p.pager)
+	return p.view.Draw()
 }
 
 // Settle implements ui.Settler: the markdown renders again at its new
 // width once the resize rests.
-func (p *preview) Settle() tea.Cmd { return p.pager.Settle() }
+func (p *preview) Settle() tea.Cmd { return p.view.Settle() }
 
 // SetSize sets the size of the pager, and fits the image, or the pictures
 // of markdown, to it.
 func (p *preview) SetSize(width, height int) {
-	p.md.setHeight(height - 1)
-	p.pager.SetSize(width, height)
+	p.view.SetSize(width, height)
 	if p.loaded && p.img.on {
 		// The image or the loading line; neither has a command.
-		_ = p.draw()
+		_ = p.view.Redraw()
 	}
 }
 
 // SetTheme styles the pager, and the markdown it renders.
 func (p *preview) SetTheme(t ui.Theme) {
-	p.pager.SetStyles(t.Pager(p.icons))
+	p.view.SetStyles(t.Pager(p.icons))
 	p.md.setTheme(t, p.icons)
 	p.pager.Rerender()
 }
@@ -425,7 +402,7 @@ func (p *preview) SetTheme(t ui.Theme) {
 // KeyLayers implements ui.Keyed: the pager's keys, or while the pager takes
 // every key, those of its search or option.
 func (p *preview) KeyLayers() []keyhelp.Layer {
-	return []keyhelp.Layer{ui.PagerLayer("preview", &p.pager, p.back)}
+	return []keyhelp.Layer{ui.PagerLayer("preview", p.pager, p.back)}
 }
 
 var _ ui.Actor = (*preview)(nil)

@@ -104,15 +104,15 @@ func TestPreviewSettingsIcons(t *testing.T) {
 		f.blobErrs = map[string]error{sha: core.ErrOffline}
 		h := openRow(t, f, rowGoMod)
 		p := h.top().(*preview)
-		if !p.message {
-			t.Fatal("the failed load is no message")
+		if p.failed == nil {
+			t.Fatal("the load did not fail")
 		}
 		// The read again, whose fetch is not run, so the load is pending.
 		_ = p.Update(ui.OnlineMsg{})
 		before := ansi.Strip(p.View())
 		_ = p.Update(ui.SettingsMsg{Config: c})
-		if p.message {
-			t.Error("the pending load is a message")
+		if p.failed != nil {
+			t.Error("the pending load shows the failure")
 		}
 		if got := ansi.Strip(p.View()); got != before {
 			t.Errorf("preview = %q, want it as it was while loading: %q", got, before)
@@ -122,11 +122,11 @@ func TestPreviewSettingsIcons(t *testing.T) {
 		t.Parallel()
 		h := openRow(t, sampleFake(), rowAgents)
 		p := h.top().(*preview)
-		if p.message {
+		if !p.text() {
 			t.Fatal("the text of a file is a message")
 		}
 		h.run(func() tea.Msg { return ui.SettingsMsg{Config: c} })
-		if p.message {
+		if !p.text() {
 			t.Error("the text of a file became a message")
 		}
 	})
@@ -276,7 +276,9 @@ func TestPreviewFileFinds(t *testing.T) {
 		h := newHost(s)
 		sha := file("AGENTS.md", 0).SHA
 		fake.cachedBlobs[sha] = cached
-		h.run(func() tea.Msg { return ui.OpenFileMsg{Repo: ghTUI, Path: "AGENTS.md", SHA: sha, Find: "anyone"} })
+		h.run(func() tea.Msg {
+			return ui.OpenFileMsg{Repo: ghTUI, Path: "AGENTS.md", SHA: sha, Terms: []string{"anyone"}}
+		})
 		p, ok := h.top().(*preview)
 		if !ok {
 			t.Fatalf("cached %v: OpenFileMsg opened %v, want a preview", cached, h.top())
@@ -290,11 +292,39 @@ func TestPreviewFileFinds(t *testing.T) {
 	}
 }
 
+// Each term is marked as it is, with smart case on its own: a term without a
+// capital ignores case, one with a capital is exact.
+func TestPreviewFileMarksEachTerm(t *testing.T) {
+	sha := file("AGENTS.md", 0).SHA
+	for _, tt := range []struct {
+		terms []string
+		want  int
+	}{
+		{[]string{"guidance"}, 1},
+		{[]string{"GUIDANCE"}, 0},
+		{[]string{"guidance", "anyone"}, 2},
+		{[]string{"GUIDANCE", "anyone"}, 1},
+		{[]string{"guidance", "Anyone"}, 1},
+	} {
+		h := newHost(newSection(t, sampleFake(), 40, 12))
+		h.run(func() tea.Msg { return ui.OpenFileMsg{Repo: ghTUI, Path: "AGENTS.md", SHA: sha, Terms: tt.terms} })
+		p, ok := h.top().(*preview)
+		if !ok {
+			t.Fatalf("%v: OpenFileMsg opened %v, want a preview", tt.terms, h.top())
+		}
+		if got := p.pager.Matches(); got != tt.want {
+			t.Errorf("%v: %d matches, want %d", tt.terms, got, tt.want)
+		}
+	}
+}
+
 func TestPreviewFileEscClosesAtOnce(t *testing.T) {
 	sha := file("AGENTS.md", 0).SHA
 	open := func() *host {
 		h := newHost(newSection(t, sampleFake(), 40, 12))
-		h.run(func() tea.Msg { return ui.OpenFileMsg{Repo: ghTUI, Path: "AGENTS.md", SHA: sha, Find: "anyone"} })
+		h.run(func() tea.Msg {
+			return ui.OpenFileMsg{Repo: ghTUI, Path: "AGENTS.md", SHA: sha, Terms: []string{"anyone"}}
+		})
 		return h
 	}
 	h := open()
