@@ -415,7 +415,7 @@ func (s *Section) open(e core.TreeEntry, over ui.Modal) tea.Cmd {
 	q := s.blobQuery(e)
 	s.ahead.Opened(q)
 	p := newPreview(s.ctx, s.svc, s.host, s.repo, s.ref, e, s.rawKeys, s.voice, s.editor, s.icons, s.images, s.rawMarkdown)
-	p.md.setLinks(s.links, &p.pager)
+	p.md.setLinks(s.links, p.pager)
 	// The load starts only once the modal is open, and not at all if the open
 	// is refused.
 	return ui.OpenModalLoading(p, over, p.load())
@@ -467,7 +467,7 @@ func shortRef(ref string) string {
 
 // previewFile previews the file of msg, which may be of any repository, at
 // its blob, or else found by its path at the commit of msg.Ref, on the
-// first match of msg.Find or on msg.Line. The tree keeps its repository.
+// first match of msg.Terms or on msg.Line. The tree keeps its repository.
 // A markdown file opened on a match or a line shows as its source, which
 // the match and the line are of.
 func (s *Section) previewFile(msg ui.OpenFileMsg) tea.Cmd {
@@ -475,10 +475,10 @@ func (s *Section) previewFile(msg ui.OpenFileMsg) tea.Cmd {
 		return nil
 	}
 	e := core.TreeEntry{Path: msg.Path, Name: path.Base(msg.Path), Type: core.EntryBlob, Mode: "100644", SHA: msg.SHA}
-	raw := s.rawMarkdown || msg.Find != "" || msg.Line > 0
+	raw := s.rawMarkdown || len(msg.Terms) > 0 || msg.Line > 0
 	p := newPreview(s.ctx, s.svc, s.host, msg.Repo, msg.Ref, e, s.rawKeys, s.voice, s.editor, s.icons, s.images, raw)
-	p.md.setLinks(s.links, &p.pager)
-	p.find, p.line = msg.Find, msg.Line
+	p.md.setLinks(s.links, p.pager)
+	p.terms, p.line = msg.Terms, msg.Line
 	return ui.OpenModalLoading(p, nil, p.load())
 }
 

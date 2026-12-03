@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -113,7 +114,7 @@ func TestPreviewFromSearch(t *testing.T) {
 	}{
 		{"issue", 2, ui.OpenIssueMsg{Repo: other, Number: 1203, ShowRepo: true}},
 		{"pull request", 1, ui.OpenPullMsg{Repo: other, Number: 1388, ShowRepo: true}},
-		{"file", 0, ui.OpenFileMsg{Repo: other, Path: "tea.go", SHA: "b1", Find: "tea"}},
+		{"file", 0, ui.OpenFileMsg{Repo: other, Path: "tea.go", SHA: "b1", Terms: []string{"tea"}}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			m, fakes := newSearchApp(t, testRepo)
@@ -129,7 +130,7 @@ func TestPreviewFromSearch(t *testing.T) {
 					o.Over = nil
 					msg = o
 				}
-				if msg == tt.open {
+				if fmt.Sprintf("%#v", msg) == fmt.Sprintf("%#v", tt.open) {
 					return ui.OpenModal(mod)
 				}
 				return nil

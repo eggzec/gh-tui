@@ -397,7 +397,7 @@ func (s *Section) open(browser bool) tea.Cmd {
 		if browser {
 			return ui.Open(hit.URL)
 		}
-		file := ui.OpenFileMsg{Repo: hit.Repo, Path: hit.Path, SHA: hit.SHA, Find: firstMatch(hit)}
+		file := ui.OpenFileMsg{Repo: hit.Repo, Path: hit.Path, SHA: hit.SHA, Terms: queryTerms(s.text)}
 		return func() tea.Msg { return file }
 	}
 	if s.kind == core.SearchCode && !browser {
@@ -405,23 +405,6 @@ func (s *Section) open(browser bool) tea.Cmd {
 		return s.searchCode()
 	}
 	return nil
-}
-
-// firstMatch returns the text of the first match of hit, on one line,
-// which the preview of the file opens on.
-func firstMatch(hit core.CodeHit) string {
-	for _, f := range hit.Fragments {
-		for _, m := range f.Matches {
-			if m[0] < 0 || m[1] > len(f.Text) || m[0] >= m[1] {
-				continue
-			}
-			text, _, _ := strings.Cut(f.Text[m[0]:m[1]], "\n")
-			if text = strings.TrimSpace(text); text != "" {
-				return text
-			}
-		}
-	}
-	return ""
 }
 
 // focusArea moves the focus to a, in normal mode, and focuses the bubble
