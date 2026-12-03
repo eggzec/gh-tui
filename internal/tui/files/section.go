@@ -545,7 +545,7 @@ func (s *Section) Blur() {
 func (s *Section) KeyLayers() []keyhelp.Layer {
 	if s.peekFocus && s.peek != nil {
 		// The zoomed preview takes the keys: the tree's don't reach the tree.
-		return []keyhelp.Layer{ui.PagerLayer("preview", &s.peek.pager)}
+		return []keyhelp.Layer{ui.PagerLayer("preview", s.peek.view.Pager())}
 	}
 	k := s.keys
 	k.ResetBase.SetEnabled(k.ResetBase.Enabled() && s.ref != "")

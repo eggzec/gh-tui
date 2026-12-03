@@ -83,5 +83,5 @@ func WithAutolinks(links *ui.Autolinks) Option {
 // files.markdown says: config.MarkdownRendered or config.MarkdownRaw.
 // Without it, they show them as the config's default says.
 func WithMarkdown(mode string) Option {
-	return func(s *Section) { s.rawMarkdown = mode == config.MarkdownRaw }
+	return func(s *Section) { s.setRaw(mode == config.MarkdownRaw) }
 }

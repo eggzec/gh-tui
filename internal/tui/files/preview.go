@@ -217,7 +217,7 @@ func walkEntry(tree func(filesvc.TreeQuery) (core.Tree, error), repo core.RepoRe
 // show puts the content, or why it isn't shown, in the preview.
 func (p *preview) show(b core.Blob, err error) tea.Cmd {
 	p.failed, p.loaded = err, true
-	p.img.set(p.entry, b, err)
+	p.img.Set(p.entry, b, err)
 	cmd := p.draw()
 	if question, ok := ui.AskLoad(p.entry.Path, err); ok && p.limit == 0 {
 		return tea.Batch(cmd, p.askLoad(question))
@@ -239,7 +239,7 @@ func (p *preview) askLoad(question string) tea.Cmd {
 // otherwise as the pager shows any file. The pager changes only when what
 // it shows does, so drawing again keeps the place in the text.
 func (p *preview) draw() tea.Cmd {
-	if !p.img.draw(&p.pager) {
+	if !p.img.Draw(&p.pager) {
 		// The pager shows the file as it did, unless it shows an image now.
 		if p.img.shown != shownText {
 			p.message = false
@@ -397,7 +397,7 @@ func (p *preview) close() tea.Cmd {
 
 // View renders the pager, or the image above the pager's status line.
 func (p *preview) View() string {
-	return p.img.view(&p.pager)
+	return p.img.View(&p.pager)
 }
 
 // Settle implements ui.Settler: the markdown renders again at its new

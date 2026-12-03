@@ -16,7 +16,7 @@ func (s *Section) configure(c config.Config) {
 	s.voice.Icons = &s.icons
 	s.findPreview = c.Files.Finder.Preview
 	s.editor = c.Editor
-	s.rawMarkdown = c.Files.Markdown == config.MarkdownRaw
+	s.setRaw(c.Files.Markdown == config.MarkdownRaw)
 	s.prefetch = newPrefetch(c.Prefetch, c.Files.Preview.MaxSize)
 	s.ahead.Configure(s.prefetch.preview)
 	s.dirs.Configure(s.prefetch.tree)

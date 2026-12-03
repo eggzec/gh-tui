@@ -14,6 +14,7 @@ import (
 	"github.com/eggzec/gh-tui/internal/core"
 	"github.com/eggzec/gh-tui/internal/obs"
 	filesvc "github.com/eggzec/gh-tui/internal/service/files"
+	"github.com/eggzec/gh-tui/internal/tui/fileview"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 	"github.com/eggzec/gh-tui/pkg/bubbles/finder"
 	"github.com/eggzec/gh-tui/pkg/bubbles/keyhelp"
@@ -41,10 +42,13 @@ type finderModal struct {
 	// icons renders the icons of the files in the theme of the finder,
 	// which may be themed before the section is.
 	icons *fileIcons
-	// fileBody shows the content of the selected file, while preview says
-	// so. Below previewWidth columns the preview hides by default, and
-	// toggled holds the user's choice once the toggle is pressed.
-	fileBody
+	// view shows the content of the selected file, while preview says so.
+	// Below previewWidth columns the preview hides by default, and toggled
+	// holds the user's choice once the toggle is pressed. img draws its image
+	// and md renders its markdown.
+	view    *fileview.View
+	img     *fileImage
+	md      markdownView
 	preview bool
 	toggled *bool
 	// shown is the path whose content the pager shows or waits for,
@@ -150,14 +154,16 @@ func (s *Section) newFinder() *finderModal {
 	// The preview loads a file again only when it is chosen again.
 	pv := s.voice
 	pv.Retry = key.Binding{}
-	f.glyphs = func() ui.Icons { return s.icons }
-	f.raw = func() bool { return s.rawMarkdown }
-	f.pager = pager.New(pager.WithKeyMap(pager.NewKeyMap(ui.In(s.rawKeys, "preview"))),
+	pg := pager.New(pager.WithKeyMap(pager.NewKeyMap(ui.In(s.rawKeys, "preview"))),
 		pager.WithErrorText(fileErrorText(repo, pv)), pager.WithResizeRest(resizeRest),
 		pager.WithRenderedNotes(renderedNumbersNote, renderedChopNote))
-	f.img = fileImage{images: s.images, repo: repo, shown: shownText, ellipsis: s.icons.Ellipsis}
+	f.img = &fileImage{images: s.images, repo: repo, shown: shownText, ellipsis: s.icons.Ellipsis}
 	f.md.setFiles(ctx, s.svc, host, repo, ref, s.images)
-	f.pager.SetReserve(f.md.extra)
+	pg.SetReserve(f.md.extra)
+	f.view = fileview.New(pg, fileview.WithImage(f.img),
+		fileview.WithMarkdown(fileview.Rendering{Render: f.md.render, LookUp: f.md.lookUp, Height: f.md.setHeight}),
+		fileview.WithIcons(func() ui.Icons { return s.icons }))
+	f.view.SetRaw(s.rawMarkdown)
 	f.icons = newFileIcons(s.icons, s.theme)
 	f.find = finder.New(func(ctx context.Context) (finder.Listing, error) { return listFiles(ctx, src) },
 		finder.WithContext(ctx),
@@ -299,12 +305,12 @@ func (f *finderModal) Update(msg tea.Msg) tea.Cmd {
 			// Counts as a use only if the window read the file ahead.
 			f.ahead.Opened(f.s.blobQuery(msg.entry))
 		}
-		return f.show(msg.entry, msg.blob, msg.err)
+		return f.view.Show(msg.entry, msg.blob, msg.err)
 	case ui.ImagesMsg:
 		if it, _ := f.find.Selected(); f.named {
 			// An image file named binary while the terminal showed no
 			// images is read now that it may.
-			if e, ok := entryOfItem(it); ok && f.drawsImage(e) {
+			if e, ok := entryOfItem(it); ok && f.view.Draws(e) {
 				f.current = false
 				return f.moved()
 			}
@@ -312,14 +318,14 @@ func (f *finderModal) Update(msg tea.Msg) tea.Cmd {
 		// The pictures of markdown drawn again, as they arrived, or
 		// images began or stopped being drawn.
 		if f.md.stale() {
-			f.pager.Rerender()
+			f.view.Pager().Rerender()
 		}
-		return tea.Batch(f.redraw(), f.md.lookUp())
+		return tea.Batch(f.view.Redraw(), f.md.lookUp())
 	case imageEntryMsg:
 		if !f.md.take(msg) {
 			return nil
 		}
-		f.pager.Rerender()
+		f.view.Pager().Rerender()
 		return f.md.lookUp()
 	case ui.OnlineMsg:
 		// A rate limit is the token's, and has lifted unless one holds.
@@ -334,7 +340,7 @@ func (f *finderModal) Update(msg tea.Msg) tea.Cmd {
 		// It got no messages while hidden.
 		f.md.reset()
 		f.current = false
-		return tea.Batch(f.moved(), f.pager.Settle())
+		return tea.Batch(f.moved(), f.view.Settle())
 	case tea.KeyPressMsg:
 		if cmd, ok := f.press(msg); ok {
 			return cmd
@@ -342,7 +348,7 @@ func (f *finderModal) Update(msg tea.Msg) tea.Cmd {
 	}
 	var cmd, pcmd tea.Cmd
 	f.find, cmd = f.find.Update(msg)
-	f.pager, pcmd = f.pager.Update(msg)
+	pcmd = f.view.Update(msg)
 	return tea.Batch(cmd, pcmd, f.moved(), f.readAhead())
 }
 
@@ -364,7 +370,7 @@ func (f *finderModal) press(msg tea.KeyPressMsg) (tea.Cmd, bool) {
 		if !f.preview {
 			f.stopRead()
 		}
-		return tea.Batch(f.moved(), f.pager.Settle()), true
+		return tea.Batch(f.moved(), f.view.Settle()), true
 	}
 	return nil, false
 }
@@ -385,22 +391,22 @@ func (f *finderModal) moved() tea.Cmd {
 	f.named = false
 	e, ok := entryOfItem(it)
 	if !ok {
-		f.clear("", "")
+		f.view.Clear("", "")
 		return nil
 	}
-	if binaryExt[strings.ToLower(path.Ext(e.Name))] && !f.drawsImage(e) {
+	if binaryExt[strings.ToLower(path.Ext(e.Name))] && !f.view.Draws(e) {
 		f.named = true
-		f.clear(e.Path, "Binary file, not shown")
+		f.view.Clear(e.Path, "Binary file, not shown")
 		return nil
 	}
 	if b, ok := f.s.svc.CachedBlob(f.s.blobQuery(e)); ok {
 		// Counts as a use only if the window read the file ahead.
 		f.ahead.Opened(f.s.blobQuery(e))
-		f.img.clear()
-		return f.show(e, b, nil)
+		f.img.Clear()
+		return f.view.Show(e, b, nil)
 	}
 	// The name shows at once, and the content once the cursor rests.
-	f.clear(e.Path, "")
+	f.view.Clear(e.Path, "")
 	msg := finderRestMsg{f: f, seq: f.seq}
 	return tea.Tick(f.s.prefetch.finder.Rest, func(time.Time) tea.Msg { return msg })
 }
@@ -438,7 +444,7 @@ func (f *finderModal) online() tea.Cmd {
 	}
 	// The image files whose look-ups failed are looked up again.
 	if f.md.online() {
-		f.pager.Rerender()
+		f.view.Pager().Rerender()
 	}
 	return tea.Batch(ui.RetryUnreached(&f.find), read, f.md.lookUp())
 }
@@ -463,7 +469,7 @@ func (f *finderModal) read() tea.Cmd {
 		}
 		return finderBlobMsg{f: f, seq: seq, entry: e, blob: b, err: err}
 	}
-	return tea.Batch(f.pager.SetLoading(e.Path), fetch)
+	return tea.Batch(f.view.Pager().SetLoading(e.Path), fetch)
 }
 
 // View renders the finder, and the preview beside it when it shows.
@@ -472,7 +478,7 @@ func (f *finderModal) View() string {
 		return f.find.View()
 	}
 	left := strings.Split(f.find.View(), "\n")
-	right := strings.Split(f.img.view(&f.pager), "\n")
+	right := strings.Split(f.view.Draw(), "\n")
 	var b strings.Builder
 	for i := range min(len(left), len(right)) {
 		if i > 0 {
@@ -487,7 +493,7 @@ func (f *finderModal) View() string {
 
 // Settle implements ui.Settler: the preview renders markdown again at its
 // new width once the resize rests.
-func (f *finderModal) Settle() tea.Cmd { return f.pager.Settle() }
+func (f *finderModal) Settle() tea.Cmd { return f.view.Settle() }
 
 // SetSize shares the size between the finder and the preview.
 func (f *finderModal) SetSize(width, height int) {
@@ -514,12 +520,11 @@ func (f *finderModal) layout() {
 		return
 	}
 	f.find.SetSize(lw, f.height)
-	f.md.setHeight(f.height - 1)
-	f.pager.SetSize(f.width-lw-3, f.height)
+	f.view.SetSize(f.width-lw-3, f.height)
 	// The image fitted anew, or the loading line; one that no longer
 	// fits shows as without images, and only the highlighting of a text
 	// is dropped, as the file preview's resize drops it.
-	_ = f.redraw()
+	_ = f.view.Redraw()
 }
 
 // SetTheme styles the finder and the preview.
@@ -531,9 +536,9 @@ func (f *finderModal) SetTheme(t ui.Theme) {
 	f.icons.setTheme(t)
 	f.img.ellipsis = f.s.icons.Ellipsis
 	f.find.SetStyles(t.Finder(f.s.icons))
-	f.pager.SetStyles(t.Pager(f.s.icons))
+	f.view.SetStyles(t.Pager(f.s.icons))
 	f.md.setTheme(t, f.s.icons)
-	f.pager.Rerender()
+	f.view.Pager().Rerender()
 	border := lipgloss.NewStyle().Foreground(lipgloss.Color(t.Palette.Border))
 	f.sep = " " + border.Render(f.s.icons.Border.Left) + " "
 }

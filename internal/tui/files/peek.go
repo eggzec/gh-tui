@@ -21,7 +21,11 @@ import (
 // moving the cursor sends no request; the reads ahead fill the cache, and
 // the peek draws again when they report.
 type peek struct {
-	fileBody
+	view *fileview.View
+	// img draws the cached image of the file shown, and md renders its
+	// markdown.
+	img  *fileImage
+	md   markdownView
 	w, h int
 	// at is what the box shows, so that a message that changes nothing of
 	// it draws nothing again.
@@ -44,26 +48,41 @@ type peekAt struct {
 // newPeek returns the peek of s.
 func (s *Section) newPeek() *peek {
 	p := &peek{}
-	p.glyphs = func() ui.Icons { return s.icons }
-	p.raw = func() bool { return s.rawMarkdown }
-	p.pager = pager.New(pager.WithKeyMap(pager.NewKeyMap(ui.In(s.rawKeys, "preview"))),
+	pg := pager.New(pager.WithKeyMap(pager.NewKeyMap(ui.In(s.rawKeys, "preview"))),
 		pager.WithRenderedNotes(renderedNumbersNote, renderedChopNote))
 	// The peek only scrolls: every other key of the pager stays with the app.
-	km := p.pager.KeyMap()
+	km := pg.KeyMap()
 	for _, b := range []*key.Binding{&km.Search, &km.Filter, &km.Option, &km.Next, &km.Prev, &km.Edit, &km.Quit, &km.Dismiss} {
 		b.SetEnabled(false)
 	}
-	p.pager.SetKeyMap(km)
-	// No images in the markdown, and no files looked up: the text only.
-	p.img = fileImage{images: s.images, shown: shownText, ellipsis: s.icons.Ellipsis, cached: true}
+	pg.SetKeyMap(km)
+	// Only the images already on the terminal, and no files looked up in the
+	// markdown: the text only.
+	p.img = &fileImage{images: s.images, shown: shownText, ellipsis: s.icons.Ellipsis, cached: true}
+	p.view = fileview.New(pg, fileview.WithImage(p.img),
+		fileview.WithMarkdown(fileview.Rendering{Render: p.md.render}),
+		fileview.WithIcons(func() ui.Icons { return s.icons }))
+	p.view.SetRaw(s.rawMarkdown)
 	return p
+}
+
+// setRaw sets whether markdown files show as their source, in the previews
+// to come and the peek and finder that exist.
+func (s *Section) setRaw(raw bool) {
+	s.rawMarkdown = raw
+	if s.peek != nil {
+		s.peek.view.SetRaw(raw)
+	}
+	if s.finder != nil {
+		s.finder.view.SetRaw(raw)
+	}
 }
 
 // SetPreviewSize implements ui.Splitter.
 func (s *Section) SetPreviewSize(width, height int) {
 	p := s.peek
 	p.w, p.h = max(width, 0), max(height, 0)
-	p.pager.SetSize(p.w, p.h)
+	p.view.SetSize(p.w, p.h)
 	s.syncPeek(syncMoved)
 }
 
@@ -98,9 +117,9 @@ func (s *Section) SetPreviewFocus(focused bool) {
 	}
 	s.peekFocus = focused
 	if focused {
-		p.pager.Focus()
+		p.view.Focus()
 	} else {
-		p.pager.Blur()
+		p.view.Blur()
 	}
 }
 
@@ -110,9 +129,7 @@ func (s *Section) PreviewKey(msg tea.KeyPressMsg) tea.Cmd {
 	if p == nil || p.w == 0 || p.h == 0 {
 		return nil
 	}
-	var cmd tea.Cmd
-	p.pager, cmd = p.pager.Update(msg)
-	return cmd
+	return p.view.Press(msg)
 }
 
 // updatePeek lets the peek's pager take the message of its highlight. Keys
@@ -126,7 +143,7 @@ func (s *Section) updatePeek(msg tea.Msg) {
 	case tea.KeyMsg, tea.MouseMsg:
 		return
 	}
-	p.pager, _ = p.pager.Update(msg)
+	_ = p.view.Update(msg)
 }
 
 // PreviewView implements ui.Splitter.
@@ -135,16 +152,16 @@ func (s *Section) PreviewView() string {
 	if p.w == 0 || p.h == 0 {
 		return ""
 	}
-	return p.img.view(&p.pager)
+	return p.view.Draw()
 }
 
 // setPeekTheme styles the peek in t.
 func (s *Section) setPeekTheme(t ui.Theme) {
 	p := s.peek
 	p.img.ellipsis = s.icons.Ellipsis
-	p.pager.SetStyles(t.Pager(s.icons))
+	p.view.SetStyles(t.Pager(s.icons))
 	p.md.setTheme(t, s.icons)
-	p.pager.Rerender()
+	p.view.Pager().Rerender()
 	s.syncPeek(syncLook)
 }
 
@@ -181,30 +198,27 @@ func (s *Section) syncPeek(why peekSync) {
 	p.at = at
 	switch {
 	case e.Path == "":
-		p.clear("", s.emptyPeek())
+		p.view.Clear("", s.emptyPeek())
 	case e.Dir():
-		p.clear(e.Path, s.dirText(e))
+		p.view.Clear(e.Path, s.dirText(e))
 	case e.Submodule():
-		p.clear(e.Path, e.Path+" is a submodule, with its files in another repository.")
+		p.view.Clear(e.Path, e.Path+" is a submodule, with its files in another repository.")
 	case state == "binary":
-		p.clear(e.Path, "Binary file, not shown")
+		p.view.Clear(e.Path, "Binary file, not shown")
 	case state == "image":
 		// The cache names an image by its repository, so the peek asks
 		// with the one shown now.
 		p.img.repo = s.repo
-		p.img.set(e, core.Blob{Size: e.Size}, nil)
-		if p.img.draw(&p.pager) {
-			p.clear(e.Path, "Binary file, not shown")
-		}
+		// An image the terminal does not show yet is a binary file.
+		_ = p.view.Show(e, core.Blob{Size: e.Size, Binary: true}, nil)
 	case hit:
-		p.img.clear()
-		// The highlight fill returns is CPU only, no I/O: the peek queues it
+		// The highlight Show returns is CPU only, no I/O: the peek queues it
 		// for the app to run, and draws the text plain until it lands.
-		p.cmd, _ = fileview.Fill(&p.pager, e, b, nil, s.icons, p.rendering())
+		p.cmd = p.view.Show(e, b, nil)
 	case e.Size > s.prefetch.cursorMax && !e.Symlink():
-		p.clear(e.Path, ui.TooLargeText(e.Path, core.ErrTooLarge))
+		p.view.Clear(e.Path, ui.TooLargeText(e.Path, core.ErrTooLarge))
 	default:
-		p.clear(e.Path, s.notRead())
+		p.view.Clear(e.Path, s.notRead())
 	}
 }
 
@@ -217,7 +231,7 @@ func (s *Section) peekState(e core.TreeEntry) (b core.Blob, hit bool, state stri
 	case e.Dir() || e.Submodule():
 		return b, false, "tree"
 	case binaryExt[strings.ToLower(path.Ext(e.Name))]:
-		if s.peek.drawsImage(e) {
+		if s.peek.view.Draws(e) {
 			return b, false, "image"
 		}
 		return b, false, "binary"
