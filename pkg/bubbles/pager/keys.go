@@ -142,10 +142,15 @@ func (k KeyMap) FullHelp() [][]key.Binding { return k.fullHelp(k.Quit, k.Dismiss
 // fullHelp returns the full help with closing as the bindings that close
 // the pager, listed together.
 func (k KeyMap) fullHelp(closing ...key.Binding) [][]key.Binding {
+	last := []key.Binding{k.Search, k.Filter, k.Confirm, k.Cancel, k.CancelEmpty, k.Next, k.Prev}
+	// A host that has no editor drops the binding, which then has no row.
+	if len(keymap.Actions(k.Edit)) > 0 {
+		last = append(last, k.Edit)
+	}
 	return [][]key.Binding{
 		{k.Up, k.Down, k.PageUp, k.PageDown, k.HalfPageUp, k.HalfPageDown},
 		{k.Home, k.End, k.Left, k.Right, k.Option},
 		{k.Options.Chop, k.Options.LineNumbers, k.Options.Squeeze, k.Options.SmartCase, k.Options.IgnoreCase, k.Options.Cancel},
-		append([]key.Binding{k.Search, k.Filter, k.Confirm, k.Cancel, k.CancelEmpty, k.Next, k.Prev, k.Edit}, closing...),
+		append(last, closing...),
 	}
 }

@@ -154,7 +154,7 @@ func (s *Section) newFinder() *finderModal {
 	// The preview loads a file again only when it is chosen again.
 	pv := s.voice
 	pv.Retry = key.Binding{}
-	pg := pager.New(pager.WithKeyMap(pager.NewKeyMap(ui.In(s.rawKeys, "preview"))),
+	pg := pager.New(pager.WithKeyMap(pagerKeys(s.rawKeys)),
 		pager.WithErrorText(fileErrorText(repo, pv)), pager.WithResizeRest(resizeRest),
 		pager.WithRenderedNotes(renderedNumbersNote, renderedChopNote))
 	f.img = &fileImage{images: s.images, repo: repo, shown: shownText, ellipsis: s.icons.Ellipsis}
