@@ -10,9 +10,10 @@ import (
 
 	"github.com/eggzec/gh-tui/internal/core"
 	filesvc "github.com/eggzec/gh-tui/internal/service/files"
+	"github.com/eggzec/gh-tui/internal/tui/fileview"
 )
 
-// blobs is a CodePreviews that serves one blob per SHA.
+// blobs is a fileview.Blobs that serves one blob per SHA.
 type blobs struct {
 	mu    sync.Mutex
 	files map[string]core.Blob
@@ -35,7 +36,7 @@ func (b *blobs) reads() []string {
 
 func codeSection(t *testing.T, b *blobs) *Section {
 	t.Helper()
-	s := newSection(t, newFake(), 140, 40, WithCodeReader(NewCodeReader(b)))
+	s := newSection(t, newFake(), 140, 40, WithCodeReader(fileview.NewReader(b)))
 	typeText(t, s, "tea")
 	run(t, s, s.showKind(core.SearchCode))
 	run(t, s, s.searchCode())
@@ -126,8 +127,8 @@ func TestCodePreviewDropsAFileReadForAnOlderQuery(t *testing.T) {
 	b := &blobs{files: map[string]core.Blob{"b1": {Content: []byte("old\n")}}}
 	s := codeSection(t, b)
 	h, _ := s.code.feed.Selected()
-	s.readPreviewDone(previewReadMsg{id: s.id, text: "older", key: codeFileKey(h), body: "stale"})
-	if _, ok := s.extras[codeFileKey(h)]; ok && s.extras[codeFileKey(h)].text == "stale" {
+	s.readPreviewDone(previewReadMsg{id: s.id, text: "older", key: fileview.FileKey(h), body: "stale"})
+	if _, ok := s.extras[fileview.FileKey(h)]; ok && s.extras[fileview.FileKey(h)].text == "stale" {
 		t.Error("a file read for an older query was kept")
 	}
 }

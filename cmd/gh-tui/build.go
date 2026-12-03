@@ -44,6 +44,7 @@ import (
 	"github.com/eggzec/gh-tui/internal/tui/actions"
 	"github.com/eggzec/gh-tui/internal/tui/dashboard"
 	"github.com/eggzec/gh-tui/internal/tui/files"
+	"github.com/eggzec/gh-tui/internal/tui/fileview"
 	"github.com/eggzec/gh-tui/internal/tui/history"
 	"github.com/eggzec/gh-tui/internal/tui/issues"
 	"github.com/eggzec/gh-tui/internal/tui/itempreview"
@@ -373,7 +374,7 @@ func build(ctx context.Context, file *config.File, logLevel, hostname, user, log
 	searchOpts := []searchpage.Option{
 		searchpage.WithStart(searchStart(repoSvc, pinned)), searchpage.WithIcons(icons), searchpage.WithDates(dates), searchpage.WithHost(webHost), searchpage.WithVoice(voice),
 		searchpage.WithDetails(pullSvc, issueSvc), searchpage.WithPrefetch(cfg.Prefetch), searchpage.WithSlots(slots),
-		searchpage.WithCodeReader(searchpage.NewCodeReader(fileSvc)),
+		searchpage.WithCodeReader(fileview.NewReader(fileSvc)),
 		searchpage.WithPreviewReader(searchpage.NewPreviewReader(searchpage.PreviewServices{
 			Repos:    reposvc.NewPreviews(client, reposvc.WithInfoTTL(ttl.RepoInfo), reposvc.WithCapacity(mem.Entries)),
 			Users:    searchPreviews,

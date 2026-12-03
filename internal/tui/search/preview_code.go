@@ -1,77 +1,33 @@
 package search
 
 import (
-	"context"
 	"errors"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/eggzec/gh-tui/internal/core"
-	filesvc "github.com/eggzec/gh-tui/internal/service/files"
+	"github.com/eggzec/gh-tui/internal/tui/fileview"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 )
 
-// CodePreviews reads the file a code hit matched, by its blob.
-type CodePreviews interface {
-	// Blob returns the content of a file. A file over the preview size limit
-	// fails with an error that matches core.ErrTooLarge.
-	Blob(ctx context.Context, q filesvc.BlobQuery) (core.Blob, error)
-}
-
-// CodeReader returns what reads the whole file of a code hit, or nil when the
-// hit is all its preview has.
-type CodeReader func(h core.CodeHit) func(ctx context.Context) (string, error)
-
 // WithCodeReader gives the preview of a code hit the whole file, read lazily
 // like the other previews.
-func WithCodeReader(r CodeReader) Option {
+func WithCodeReader(r fileview.Reader) Option {
 	return func(s *Section) { s.codeReader = r }
-}
-
-// errBinary tells that the file of a code hit is not text.
-var errBinary = errors.New("binary file")
-
-// NewCodeReader returns the CodeReader that reads files from svc. A nil svc
-// gives no reader, so a code hit keeps its fragments.
-func NewCodeReader(svc CodePreviews) CodeReader {
-	if svc == nil {
-		return nil
-	}
-	return func(h core.CodeHit) func(ctx context.Context) (string, error) {
-		q := filesvc.BlobQuery{Repo: h.Repo, SHA: h.SHA}
-		if h.SHA == "" {
-			return nil
-		}
-		return func(ctx context.Context) (string, error) {
-			b, err := svc.Blob(ctx, q)
-			switch {
-			case err != nil:
-				return "", err
-			case b.Binary:
-				return "", errBinary
-			}
-			return string(b.Content), nil
-		}
-	}
-}
-
-// codeFileKey identifies the file of a code hit.
-func codeFileKey(h core.CodeHit) string {
-	return "code " + h.Repo.String() + ":" + h.Path + "@" + h.SHA
 }
 
 // codeBody returns the preview of a code hit: its fragments at once, then the
 // whole file once read, at its first line that holds the query, or why the
 // file is not shown.
 func (s *Section) codeBody(h core.CodeHit) previewBody {
-	b := previewBody{key: codeFileKey(h) + " " + s.text, name: h.Path, find: queryTerms(s.text)}
+	b := previewBody{key: fileview.FileKey(h) + " " + s.text, name: h.Path, find: queryTerms(s.text)}
 	own := func() string { return codeText(h) }
 	b.text = own
 	if s.codeReader == nil || s.codeReader(h) == nil {
 		return b
 	}
-	e, ok := s.extras[codeFileKey(h)]
+	e, ok := s.extras[fileview.FileKey(h)]
 	switch {
 	case !ok:
 		b.key += " loading"
@@ -80,7 +36,7 @@ func (s *Section) codeBody(h core.CodeHit) previewBody {
 		b.key += " large"
 		b.text, b.find = nil, nil
 		b.message = ui.TooLargeText(h.Path, e.err)
-	case errors.Is(e.err, errBinary):
+	case errors.Is(e.err, fileview.ErrBinary):
 		b.key += " binary"
 		b.text, b.find = nil, nil
 		b.message = "Binary file, not shown"
@@ -116,5 +72,5 @@ func (s *Section) readCode(h core.CodeHit) tea.Cmd {
 	if s.codeReader == nil {
 		return nil
 	}
-	return s.begin(codeFileKey(h), s.codeReader(h))
+	return s.begin(fileview.FileKey(h), s.codeReader(h))
 }

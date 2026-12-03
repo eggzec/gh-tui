@@ -16,20 +16,6 @@ import (
 	"github.com/eggzec/gh-tui/pkg/markdown"
 )
 
-// markdownFile reports whether the file at name is markdown, which the
-// previews show rendered: a .md or .markdown file, or a README without
-// an extension, as GitHub renders them.
-func markdownFile(name string) bool {
-	base := strings.ToLower(path.Base(name))
-	switch path.Ext(base) {
-	case ".md", ".markdown":
-		return true
-	case "":
-		return base == "readme"
-	}
-	return false
-}
-
 // rawHint is what the note that ends a markdown file too long to render
 // in full offers.
 const rawHint = "raw on shows all of it"

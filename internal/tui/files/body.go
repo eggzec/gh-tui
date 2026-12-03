@@ -4,6 +4,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/eggzec/gh-tui/internal/core"
+	"github.com/eggzec/gh-tui/internal/tui/fileview"
 	"github.com/eggzec/gh-tui/internal/tui/ui"
 	"github.com/eggzec/gh-tui/pkg/bubbles/pager"
 )
@@ -41,7 +42,7 @@ func (b *fileBody) show(e core.TreeEntry, blob core.Blob, err error) tea.Cmd {
 		b.pager.SetMessage(e.Path, text)
 		return nil
 	}
-	cmd, _ := fill(&b.pager, e, blob, err, b.glyphs(), b.rendering())
+	cmd, _ := fileview.Fill(&b.pager, e, blob, err, b.glyphs(), b.rendering())
 	return tea.Batch(cmd, b.md.lookUp())
 }
 
@@ -54,11 +55,11 @@ func (b *fileBody) clear(e, text string) {
 
 // rendering returns what renders the markdown files shown, or nil while
 // the section shows them as their source.
-func (b *fileBody) rendering() *markdownView {
+func (b *fileBody) rendering() func(name, src string) pager.Render {
 	if b.raw() {
 		return nil
 	}
-	return &b.md
+	return b.md.render
 }
 
 // redraw draws the image of the file shown again, as when the images or
@@ -67,6 +68,6 @@ func (b *fileBody) redraw() tea.Cmd {
 	if !b.img.redraw(&b.pager) {
 		return nil
 	}
-	cmd, _ := fill(&b.pager, b.img.entry, b.img.blob, b.img.err, b.glyphs(), b.rendering())
+	cmd, _ := fileview.Fill(&b.pager, b.img.entry, b.img.blob, b.img.err, b.glyphs(), b.rendering())
 	return cmd
 }
